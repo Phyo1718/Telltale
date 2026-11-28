@@ -6,6 +6,61 @@ detect:
   min_duration_s: 0.3     # drop shorter blips
   merge_gap_s: 0.5        # merge flagged samples closer than this
 
+# --- M3: residuals and detectors -------------------------------------------------
+residuals:
+  smooth_s: 0.5            # window for the speed/IMU cross-checks
+  rest_window_s: 1.0       # pressure must read ~0 when no decel beyond coasting for this long
+  rest_excess_mps2: 0.3
+  v_moving_mps: 0.5        # below this the bike counts as stopped
+  var_window_s: 1.0        # window for the per-channel noise level
+  jump_window_s: 0.22      # median window for spike detection
+  var_quantile: 0.6        # robust level of |2nd difference| inside var_window_s
+  var_skip: [v_gps]        # held between 10 Hz updates, so no usable 50 Hz noise level
+  var_eps: 1.0e-4          # keeps log(std) finite when a sensor is frozen
+  incident_gap_s: 1.5      # detector windows closer than this form one incident
+# Per detector: z_threshold, sigma_floor (smallest scale z is divided by, in the residual's unit),
+# min_duration_s, merge_gap_s. Missing keys fall back to `detect`.
+detectors:
+  r_front_rear_mps: {sigma_floor: 0.03}
+  r_front_gps_mps: {sigma_floor: 0.05}
+  r_rear_gps_mps: {sigma_floor: 0.05}
+  r_imu_mps2: {sigma_floor: 0.15}
+  r_pressure_rest_bar: {sigma_floor: 0.05, merge_gap_s: 4.0}
+  r_disc_model_c: {sigma_floor: 2.0, merge_gap_s: 1.0}
+  var_v_front: {sigma_floor: 0.3, merge_gap_s: 1.0}
+  var_v_rear: {sigma_floor: 0.3, merge_gap_s: 1.0}
+  var_a_imu: {sigma_floor: 0.3, merge_gap_s: 1.0}
+  var_p_brake: {sigma_floor: 0.3, merge_gap_s: 1.0}
+  var_T_disc: {sigma_floor: 0.3, merge_gap_s: 1.0}
+  jump_v_front: {sigma_floor: 0.05, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_v_rear: {sigma_floor: 0.05, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_v_gps: {sigma_floor: 0.5, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_a_imu: {sigma_floor: 0.4, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_p_brake: {sigma_floor: 0.05, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_T_disc: {sigma_floor: 0.5, min_duration_s: 0.0, merge_gap_s: 3.0}
+
+# --- M3: regime tracker (brake gain per brake event + CUSUM) -------------------
+regime:
+  p_smooth_s: 0.1
+  p_min_bar: 1.0           # a brake event is pressure above this while moving
+  v_min_mps: 1.0
+  trim_s: 0.5              # skip the pressure build-up at the start of an event
+  min_event_s: 0.8
+  reaccel_from_s: 0.3      # window after a brake event in which the bike re-accelerates
+  reaccel_to_s: 3.0
+  healthy_gain_ratio: 0.92 # measured on train clean runs (median 0.924, range 0.87-1.0)
+  sigma_log: 0.05          # spread of log gain ratio on those runs
+  cusum_k: 0.5             # slack, in sigma units
+  cusum_h: 4.0             # alarm level, in sigma units
+  max_extend_s: 1.5        # widen a shift window by at most this much per side (calibrated on train)
+  z_event: 3.0             # a single event this many sigma below baseline is a shift
+
+# --- M3: rule classifier ------------------------------------------------------
+classify:
+  min_flat_run_s: 0.5          # exact zeros (dropout) or frozen samples (stuck) for this long
+  load_mass_ratio: 1.2         # implied mass vs nominal above which weak brakes mean extra load
+  max_spike_samples: 12        # more flagged samples than this is a noise burst, not spikes
+
 # --- M2: simulator ------------------------------------------------------------
 sim:
   duration_s: 120.0

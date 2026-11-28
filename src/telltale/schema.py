@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # v2: Incident.evidence, AnalysisResult.regime_trace
 
 
 @dataclass
@@ -36,6 +36,7 @@ class Incident:
     kind: str
     confidence: float | None
     rule_violated: str
+    evidence: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -43,6 +44,7 @@ class AnalysisResult:
     meta: RunMeta
     incidents: list[Incident]
     residual_summary: dict
+    regime_trace: list[dict] = field(default_factory=list)
     version: int = SCHEMA_VERSION
 
     def to_dict(self) -> dict:

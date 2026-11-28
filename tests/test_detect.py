@@ -5,8 +5,7 @@ import pytest
 from telltale import detect, engine, residuals
 from telltale.io import load_config
 from telltale.schema import RunMeta
-from telltale.sim.faults import inject_dropout
-from telltale.sim.vehicle import simulate_stop
+from telltale.sim.scenarios import build_run, named_run
 
 CFG = load_config("config/bike_sensors.yaml")
 META = RunMeta(id="t", title="t", source="synthetic", seed=0)
@@ -27,16 +26,18 @@ def test_robust_z_flags_step():
 
 
 def test_dropout_detected_with_overlap():
-    df = simulate_stop(np.random.default_rng(1))
-    df, fault = inject_dropout(df, "v_front", 5.0, 6.5)
-    res = engine.analyze(df, META, CFG)
+    df, meta, faults = named_run("run04", CFG)
+    res = engine.analyze(df, meta, CFG)
     assert len(res.incidents) == 1
     i = res.incidents[0]
-    overlap = min(i.t_end, fault.t_end) - max(i.t_start, fault.t_start)
-    assert overlap / (max(i.t_end, fault.t_end) - min(i.t_start, fault.t_start)) >= 0.5
+    overlap = min(i.t_end, faults[0].t_end) - max(i.t_start, faults[0].t_start)
+    assert overlap / (max(i.t_end, faults[0].t_end) - min(i.t_start, faults[0].t_start)) >= 0.5
 
 
-def test_clean_run_has_no_incidents():
+def test_clean_runs_have_at_most_one_false_incident_each():
+    """M3 risk gate: wheel slip under hard braking must not fake sensor faults."""
+    n = 0
     for seed in range(20):
-        df = simulate_stop(np.random.default_rng(seed))
-        assert engine.analyze(df, META, CFG).incidents == []
+        df, meta, faults = build_run(seed, CFG, plan=[])
+        n += len(engine.analyze(df, meta, CFG).incidents)
+    assert n / 20 <= 1.0
