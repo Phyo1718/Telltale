@@ -61,6 +61,22 @@ classify:
   load_mass_ratio: 1.2         # implied mass vs nominal above which weak brakes mean extra load
   max_spike_samples: 12        # more flagged samples than this is a noise burst, not spikes
 
+# --- M4: classifier ----------------------------------------------------------
+model:
+  seed: 0
+  extra_train_seeds: [1000, 2000]   # more simulator runs for training only, outside every split
+  shap_top_k: 6
+  gbt:
+    n_estimators: 100
+    max_depth: 3
+    learning_rate: 0.1
+
+uncertainty:
+  alpha: 0.1               # 90% band
+  margin_s: 2.0            # healthy = before the first injected fault minus this margin
+  pad_s: 3.0               # context shown around an incident
+  max_points: 400          # expected-signal points stored per incident
+
 # --- M2: simulator ------------------------------------------------------------
 sim:
   duration_s: 120.0

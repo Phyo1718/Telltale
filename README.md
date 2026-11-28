@@ -2,7 +2,7 @@
 
 For each flagged window in vehicle telemetry: is **the sensor lying, or is the physics changing**? Telltale cross-checks redundant channels, explains the verdict and shows the expected signal.
 
-**Status: M3 done.** Seeded synthetic bike simulator plus a labelled fault library (5 sensor faults, 3 physical faults, a pressure-drift hard negative). `telltale.engine.analyze()` now cross-checks the redundant channels, tracks the brake gain per brake event (CUSUM), and a rule-based classifier says *sensor vs physical*, which channel and which fault, with the rule it applied. The ML classifier, SHAP and confidence bands come in M4, the polished dossier in M5, the app in M6 (see `PLAN.md`).
+**Status: M4 done.** `telltale.engine.analyze()` cross-checks the redundant channels, tracks the brake gain (CUSUM) and finds incident windows. A gradient-boosted classifier (one binary GBT per label, so SHAP works) says *sensor vs physical* and which fault, with a model score and the top SHAP features. Each incident also carries the signal that *should* have been read, with a split-conformal 90% band. The rule classifier stays as the baseline. Dossier polish comes in M5, the app in M6 (see `PLAN.md`).
 
 ## Demo
 Report (GitHub Pages): https://phyo1718.github.io/Telltale/
@@ -14,10 +14,11 @@ pip install -r requirements.txt -r requirements-dev.txt && pip install -e .
 make data      # data/samples/run04,09 (committed) + 200 seeded runs in data/generated/
 telltale analyze data/samples/run04.parquet   # sensor dropout
 telltale analyze data/samples/run09.parquet   # brake fade (physical)
-make bench     # rule-baseline benchmark on the held-out test runs -> site/benchmark.md
+make train     # trains the GBT + conformal band from seeds -> models/ (committed)
+make bench     # rules vs GBT + band coverage on the held-out test runs -> site/benchmark.md
 make lint && make test
 ```
 
 ## Results
 - Report size (single offline file, plotly.js inlined): **4.8 MB** (4.85 MB decimal; `ls` shows 4.6M MiB) (measured locally, M1).
-- Benchmark (rule baseline, synthetic, held-out test runs): run `make bench`, it writes `site/benchmark.md` and `site/benchmark.json`. Numbers are not copied here by hand; CI publishes them from M4.
+- Benchmark (rules vs GBT, band coverage, synthetic, held-out test runs): run `make bench`; it writes `site/benchmark.md` and `site/benchmark.json`. CI regenerates and publishes it. Numbers are not copied here by hand.

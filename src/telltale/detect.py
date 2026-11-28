@@ -42,13 +42,27 @@ class Group(NamedTuple):
     events: list[Event]
 
 
+def detector_params(name: str, cfg: dict) -> dict:
+    return {**cfg["detect"], **cfg["detectors"].get(name, {})}
+
+
+def z_frame(resid: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Robust z of every residual, each with its own scale floor."""
+    return pd.DataFrame(
+        {
+            n: residuals.robust_z(resid[n], detector_params(n, cfg).get("sigma_floor", 1e-6))
+            for n in resid.columns
+        }
+    )
+
+
 def detect_events(t: pd.Series, resid: pd.DataFrame, cfg: dict) -> list[Event]:
     """Robust-z every residual with its own scale floor and threshold, then window it."""
-    base = cfg["detect"]
     events: list[Event] = []
+    zf = z_frame(resid, cfg)
     for name in resid.columns:
-        p = {**base, **cfg["detectors"].get(name, {})}
-        z = residuals.robust_z(resid[name], p.get("sigma_floor", 1e-6))
+        p = detector_params(name, cfg)
+        z = zf[name]
         for a, b in windows(t, z, p["z_threshold"], p["min_duration_s"], p["merge_gap_s"]):
             zz = z[(t >= a) & (t <= b)]
             events.append(Event(name, float(a), float(b), float(zz.iloc[zz.abs().argmax()])))

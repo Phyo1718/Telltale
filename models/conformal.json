@@ -1,0 +1,22 @@
+{
+  "alpha": 0.1,
+  "n_cal_runs": 40,
+  "n_cal_samples": {
+    "v_front": 128067,
+    "v_rear": 128067,
+    "v_gps": 128067,
+    "a_imu": 127467,
+    "p_brake": 128067,
+    "T_disc": 128067,
+    "brake": 30309
+  },
+  "q": {
+    "v_front": 0.1835,
+    "v_rear": 0.1845,
+    "v_gps": 0.3244,
+    "a_imu": 0.2556,
+    "p_brake": 0.4833,
+    "T_disc": 1.6518,
+    "brake": 0.4427
+  }
+}

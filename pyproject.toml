@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Sensor fault vs physical regime shift forensics for vehicle telemetry"
 requires-python = ">=3.11"
 dependencies = [
-  "numpy", "pandas", "pyarrow", "plotly", "jinja2", "pyyaml", "typer",
+  "numpy", "pandas", "pyarrow", "plotly", "jinja2", "pyyaml", "typer", "scikit-learn", "shap",
 ]
 
 [project.scripts]
