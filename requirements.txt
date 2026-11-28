@@ -1,7 +1,7 @@
-numpy==2.5.5
-pandas==3.1.1
-pyarrow==26.0.1
-plotly==7.2.0
-jinja2==3.1.6
-pyyaml==6.0.4
-typer==0.29.3
+numpy>=2.5.5
+pandas>=3.1.1
+pyarrow>=26.0.1
+plotly>=7.2.0
+jinja2>=3.1.6
+pyyaml>=6.0.4
+typer>=0.29.3
