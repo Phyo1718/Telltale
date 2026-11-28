@@ -7,6 +7,7 @@ import typer
 
 from telltale import engine, io
 from telltale.report.render import render_report
+from telltale.report.site import build_site
 
 app = typer.Typer(add_completion=False, help="Sensor fault vs physical regime shift forensics.")
 
@@ -47,6 +48,19 @@ def analyze(
     typer.echo(f"report: {path}")
     if open_browser:
         webbrowser.open(path.resolve().as_uri())
+
+
+@app.command()
+def site(
+    samples: Path = Path("data/samples"),
+    out: Path = Path("site"),
+    config: Path = DEFAULT_CONFIG,
+    model: Path = DEFAULT_MODEL,
+    bench: Path = Path("site/benchmark.md"),
+) -> None:
+    """Build the whole Pages site: index, run dossiers and the benchmark page."""
+    for p in build_site(samples, out, config, model, bench):
+        typer.echo(f"wrote {p} ({p.stat().st_size / 1e6:.2f} MB)")
 
 
 if __name__ == "__main__":

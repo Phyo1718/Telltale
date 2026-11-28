@@ -12,4 +12,4 @@ train:
 bench:
 	$(PY) -m telltale.benchmark
 report:
-	$(PY) -m telltale.cli analyze data/samples/run04.parquet --out site/index.html --no-open
+	$(PY) -m telltale.cli site

@@ -1,0 +1,15 @@
+{% extends "base.html.j2" %}
+{% block title %}Home{% endblock %}
+{% block body %}
+<h1>Telltale</h1>
+<p>Is the sensor lying, or is the physics changing? For each flagged window in vehicle telemetry: a verdict, the rule behind it, and what the signal should have read.</p>
+<p><span class="badge src">source: synthetic</span> <span class="muted">Every run here is simulated, with injected faults.</span></p>
+<h2>Dossiers</h2>
+{% for r in runs %}
+<section class="card {{ r.family }}">
+  <a href="{{ r.href }}"><b>{{ r.title }}</b></a><br>
+  <span class="muted">{{ r.summary }}</span>
+</section>
+{% endfor %}
+{% if has_bench %}<h2>Benchmark</h2><p><a href="benchmark.html">Held-out test-run results</a>, generated in CI.</p>{% endif %}
+{% endblock %}

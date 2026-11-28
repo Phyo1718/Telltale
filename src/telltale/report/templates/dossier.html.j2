@@ -1,27 +1,30 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Telltale — {{ result.meta.title }}</title>
-<style>
-  body{font-family:system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;color:#1a1a1a}
-  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.8rem;background:#eee}
-  .sensor{background:#fde2e2}
-  li{margin:.5rem 0}
-</style>
-</head>
-<body>
+{% extends "base.html.j2" %}
+{% block title %}{{ result.meta.title }}{% endblock %}
+{% block body %}
+<script>{{ plotlyjs|safe }}</script>
 <h1>{{ result.meta.title }}</h1>
-<p><span class="badge">source: {{ result.meta.source }}</span></p>
-<h2>{{ result.incidents|length }} incident(s)</h2>
-<ul>
-{% for i in result.incidents %}
-  <li><span class="badge sensor">{{ i.family }} · {{ i.kind }}</span>
-    {{ i.channel }}, {{ "%.2f"|format(i.t_start) }}–{{ "%.2f"|format(i.t_end) }} s.
-    Rule violated: {{ i.rule_violated }}</li>
+<p><span class="badge src">source: {{ result.meta.source }}</span>
+  <span class="muted">{{ "Real signals, injected faults." if result.meta.source == "real" else "Simulated bike, injected faults." }}</span></p>
+<p class="muted">Each flag below says whether the <b>sensor is lying</b> (the instrument is broken, the bike is fine) or the <b>physics changed</b> (the instrument is right, the bike really behaves differently), and why.</p>
+<h2>{{ result.incidents|length }} incident{{ "" if result.incidents|length == 1 else "s" }}</h2>
+{% if not cards %}<p>Nothing flagged: every redundant channel agrees and the brakes behave as expected.</p>{% endif %}
+{% for c in cards %}{% set i = c.inc %}
+<section class="card {{ i.family }}">
+  <span class="verdict">{{ "SENSOR FAULT" if i.family == "sensor" else "PHYSICAL SHIFT" }}</span>
+  <span class="muted">#{{ i.id }} · {{ "%.1f"|format(i.t_start) }}–{{ "%.1f"|format(i.t_end) }} s{% if i.confidence is not none %} · model score {{ "%.2f"|format(i.confidence) }}{% endif %}</span>
+  <div class="headline">{% if i.family == "sensor" %}The {{ i.channel }} sensor is lying: {{ i.kind|replace("_", " ") }}{% else %}The bike changed: {{ i.kind|replace("_", " ") }}{% endif %}</div>
+  <p class="why"><b>Rule violated:</b> {{ i.rule_violated }}</p>
+  {% if c.signal %}
+  <h3>{{ "What the sensor said vs what it should have read" if i.family == "sensor" else "Measured vs expected for this brake pressure" }}</h3>
+  <div class="chart">{{ c.signal|safe }}</div>
+  <p class="muted">Dashed line: rebuilt from the other channels. Grey band: 90% conformal band.</p>
+  {% endif %}
+  {% if c.shap %}
+  <h3>What drove this call</h3>
+  <div class="chart">{{ c.shap|safe }}</div>
+  {% endif %}
+</section>
 {% endfor %}
-</ul>
-{{ chart|safe }}
-</body>
-</html>
+<h2>Whole run</h2>
+<div class="chart">{{ overview|safe }}</div>
+{% endblock %}
