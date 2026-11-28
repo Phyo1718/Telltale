@@ -9,6 +9,7 @@ from telltale.report.site import build_site
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "config" / "bike_sensors.yaml"
+CAR = ROOT / "config" / "car_comma.yaml"
 MODEL = ROOT / "models" / "classifier.joblib"
 
 
@@ -17,13 +18,19 @@ def site(tmp_path_factory):
     out = tmp_path_factory.mktemp("site")
     bench = out / "bench.md"
     bench.write_text("# Benchmark\n\n- a `b`\n\n| x | y |\n|---|---|\n| 1 | 2 |\n")
-    build_site(ROOT / "data" / "samples", out, CFG, MODEL, bench)
+    build_site(ROOT / "data" / "samples", out, CFG, CAR, MODEL, bench)
     return out
 
 
 def test_all_pages_offline(site):
     pages = sorted(site.glob("*.html"))
-    assert {p.name for p in pages} == {"index.html", "run04.html", "run09.html", "benchmark.html"}
+    assert {p.name for p in pages} == {
+        "index.html",
+        "run04.html",
+        "run09.html",
+        "run_comma.html",
+        "benchmark.html",
+    }
     for p in pages:
         markup = re.sub(r"<script[^>]*>.*?</script>", "", p.read_text(), flags=re.S)
         assert "http" not in markup, p.name
@@ -57,3 +64,13 @@ def test_plotly_loaded_before_first_chart(site):
         h = (site / name).read_text()
         assert h.count("window.PLOTLYENV") >= 2
         assert h.index("Plotly.newPlot") > h.index("plotly.js v")
+
+
+def test_real_run_page_is_labelled_and_honest(site):
+    h = (site / "run_comma.html").read_text()
+    assert "source: real" in h and "Real signals, injected faults, sensor faults only" in h
+    assert (
+        "model score 0" not in h and "model score 1" not in h and "What drove this call" not in h
+    )  # rules only
+    assert "the other sensors" in h
+    assert "source: real" in (site / "index.html").read_text()

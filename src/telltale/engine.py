@@ -25,10 +25,12 @@ class Candidates(NamedTuple):
 def candidates(df: pd.DataFrame, config: dict) -> Candidates:
     resid = residuals.compute(df, config)
     events = detect.detect_events(df["t"], resid, config)
-    trace = regime.track(df, config)
-    for a, b in regime.shift_windows(trace, config["regime"]["max_extend_s"]):
-        zs = [r["z"] for r in trace if r["shift"] and r["t_start"] >= a and r["t_end"] <= b]
-        events.append(detect.Event(rules.REGIME, a, b, min(zs)))
+    trace: list[dict] = []
+    if "p_brake" in residuals.channels(config):  # the brake-gain tracker needs the pressure
+        trace = regime.track(df, config)
+        for a, b in regime.shift_windows(trace, config["regime"]["max_extend_s"]):
+            zs = [r["z"] for r in trace if r["shift"] and r["t_start"] >= a and r["t_end"] <= b]
+            events.append(detect.Event(rules.REGIME, a, b, min(zs)))
     groups = detect.group_events(
         sorted(events, key=lambda e: e.t_start), config["residuals"]["incident_gap_s"]
     )
@@ -59,6 +61,10 @@ def analyze(
     df: pd.DataFrame, meta: RunMeta, config: dict, model: Bundle | None = None
 ) -> AnalysisResult:
     """Without `model` the rule classifier decides. With one, the GBT decides family and kind."""
+    if model is not None and set(residuals.channels(config)) != set(residuals.CHANNELS):
+        raise ValueError(
+            "the GBT is trained on the full bike channel set; use rules for this config"
+        )
     c = candidates(df, config)
     incidents = []
     for i, g in enumerate(c.groups):

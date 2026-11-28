@@ -21,6 +21,8 @@ def speed_figure(df: pd.DataFrame, result: AnalysisResult) -> go.Figure:
     fig = go.Figure()
     fig.add_scatter(x=d.t, y=d.v_front, name="v_front", line={"width": 1.5})
     fig.add_scatter(x=d.t, y=d.v_rear, name="v_rear", line={"width": 1.5})
+    if "v_gps" in d:
+        fig.add_scatter(x=d.t, y=d.v_gps, name="v_gps", line={"width": 1.2, "color": "#98a2b3"})
     for inc in result.incidents:
         fig.add_vrect(
             x0=inc.t_start,
@@ -41,6 +43,7 @@ def speed_figure(df: pd.DataFrame, result: AnalysisResult) -> go.Figure:
     return fig
 
 
+_SPEED = {"v_front", "v_rear", "v_gps"}
 _SENSOR, _PHYSICAL = "#b42318", "#175cd3"
 _CARD = {
     "margin": {"l": 48, "r": 8, "t": 64, "b": 36},
@@ -79,6 +82,12 @@ def incident_figure(df: pd.DataFrame, inc: Incident) -> go.Figure | None:
         fig.add_scatter(
             x=t, y=exp["mean"], name="should have read", line={"color": "#333", "dash": "dash"}
         )
+    if not exp:  # rules only: no model band, so show the redundant sensors instead
+        for other in ("v_front", "v_rear", "v_gps"):
+            if other != ch and ch in _SPEED and other in df.columns:
+                fig.add_scatter(
+                    x=d.t, y=d[other], name=other, line={"color": "#98a2b3", "width": 1.2}
+                )
     fig.add_scatter(x=d.t, y=d[ch], name=f"{ch} measured", line={"color": color, "width": 1.8})
     fig.add_vrect(x0=inc.t_start, x1=inc.t_end, fillcolor=color, opacity=0.10, line_width=0)
     fig.update_layout(xaxis_title="time (s)", yaxis_title=ch, **_CARD)

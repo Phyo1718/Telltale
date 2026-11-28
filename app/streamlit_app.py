@@ -64,7 +64,7 @@ def main() -> None:
         + (
             f"the {inc.channel} sensor is lying ({inc.kind.replace('_', ' ')})"
             if sensor
-            else f"the bike changed ({inc.kind.replace('_', ' ')})"
+            else f"the vehicle changed ({inc.kind.replace('_', ' ')})"
         )
     )
     st.write(f"**Rule violated:** {inc.rule_violated}")

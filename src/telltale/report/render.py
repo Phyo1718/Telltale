@@ -17,9 +17,8 @@ _env = Environment(
 _CFG = {"displayModeBar": False, "responsive": True}
 
 
-def page_links(has_bench: bool = False) -> list[dict]:
-    pages = [{"href": "run04.html", "label": "Run 04 (dropout)"}]
-    pages.append({"href": "run09.html", "label": "Run 09 (fade)"})
+def page_links(runs: list[dict], has_bench: bool = False) -> list[dict]:
+    pages = [{"href": f"{r['name']}.html", "label": r["label"]} for r in runs]
     if has_bench:
         pages.append({"href": "benchmark.html", "label": "Benchmark"})
     return pages

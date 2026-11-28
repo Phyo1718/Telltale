@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "id": "run_comma",
+    "title": "Real car: injected sensor faults (comma2k19)",
+    "source": "real",
+    "seed": null
+  },
+  "faults": [
+    {
+      "kind": "dropout",
+      "family": "sensor",
+      "channel": "v_front",
+      "t_start": 12.0,
+      "t_end": 16.0,
+      "params": {}
+    },
+    {
+      "kind": "drift",
+      "family": "sensor",
+      "channel": "v_gps",
+      "t_start": 24.0,
+      "t_end": 32.0,
+      "params": {
+        "rate_per_s": 0.4
+      }
+    },
+    {
+      "kind": "stuck",
+      "family": "sensor",
+      "channel": "v_rear",
+      "t_start": 46.0,
+      "t_end": 52.0,
+      "params": {
+        "value": 3.8152777777777778
+      }
+    }
+  ]
+}

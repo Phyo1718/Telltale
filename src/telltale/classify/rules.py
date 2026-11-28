@@ -111,9 +111,9 @@ def physical_kind(rows: list[dict], fired: dict[str, Event], cfg: dict) -> str:
 
 
 RULES = {
-    "dropout": "{ch} reads exactly zero while the redundant sources show the bike moving.",
+    "dropout": "{ch} reads exactly zero while the redundant sources show the vehicle moving.",
     "stuck": "{ch} has no sample-to-sample noise: a working sensor always jitters.",
-    "spike": "{ch} jumps by far more than the bike can change in one sample, then returns.",
+    "spike": "{ch} jumps by far more than the vehicle can change in one sample, then returns.",
     "noise_burst": "{ch} noise rises far above its normal level while the motion is unchanged.",
     "drift:speed": "{ch} slowly walks away from the other speed sources, which still agree.",
     "drift:a_imu": "IMU acceleration disagrees with the slope of the wheel speeds, which agree.",

@@ -1,4 +1,4 @@
-"""Builds the whole Pages site: index, two dossiers and the benchmark page."""
+"""Builds the whole Pages site: index, the run dossiers and the benchmark page."""
 
 from __future__ import annotations
 
@@ -7,7 +7,12 @@ from pathlib import Path
 from telltale import engine, io
 from telltale.report.render import dossier_html, md_to_html, page_links, simple_page
 
-RUNS = ["run04", "run09"]
+# config: "bike" (full channel set, GBT allowed) or "car" (wheel/GPS/IMU only, rules only)
+RUNS = [
+    {"name": "run04", "label": "Run 04 (dropout)", "config": "bike"},
+    {"name": "run09", "label": "Run 09 (fade)", "config": "bike"},
+    {"name": "run_comma", "label": "Real car (injected faults)", "config": "car"},
+]
 
 
 def _summary(result) -> str:
@@ -24,19 +29,26 @@ def build_site(
     samples: Path,
     out: Path,
     config: Path,
+    car_config: Path | None,
     model: Path | None,
     bench_md: Path | None,
     app_data: Path | None = None,
 ) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
-    cfg = io.load_config(config)
+    cfgs = {"bike": io.load_config(config)}
+    if car_config:
+        cfgs["car"] = io.load_config(car_config)
     bundle = io.load_model(model) if model and model.exists() else None
     has_bench = bool(bench_md and bench_md.exists())
-    pages = page_links(has_bench)
+    todo = [r for r in RUNS if r["config"] in cfgs and (samples / f"{r['name']}.parquet").exists()]
+    pages = page_links(todo, has_bench)
     written, runs = [], []
-    for name in RUNS:
+    for r in todo:
+        name = r["name"]
         df, meta = io.load_run(samples / f"{name}.parquet")
-        result = engine.analyze(df, meta, cfg, bundle)
+        cfg = cfgs[r["config"]]
+        # The GBT and its band are trained on the bike channel set; the car uses the rules.
+        result = engine.analyze(df, meta, cfg, bundle if r["config"] == "bike" else None)
         if app_data:
             io.save_result(df, result, app_data)
         (out / f"{name}.html").write_text(dossier_html(df, result, pages), encoding="utf-8")
@@ -46,6 +58,7 @@ def build_site(
             {
                 "href": f"{name}.html",
                 "title": meta.title,
+                "source": meta.source,
                 "summary": _summary(result),
                 "family": fam,
             }

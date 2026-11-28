@@ -28,6 +28,7 @@ def test_app_data_is_current(tmp_path):
         ROOT / "data/samples",
         tmp_path / "site",
         ROOT / "config/bike_sensors.yaml",
+        ROOT / "config/car_comma.yaml",
         ROOT / "models/classifier.joblib",
         None,
         tmp_path / "app",
