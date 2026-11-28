@@ -1,6 +1,6 @@
 # PLAN — Telltale
 
-Status: **in progress** (M1, M2 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
+Status: **in progress** (M1, M2, M3 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
 
 ## Goal
 For each flagged window in multi-channel vehicle telemetry, say whether **the sensor is lying or the physics is changing**, explain why, and show what the signal should have read. Ship it as a CLI, a single-file HTML dossier (GitHub Pages) and a one-screen Streamlit inspector, with a CI-generated benchmark.
@@ -77,8 +77,9 @@ telltale/
 *Done when:* the same seed gives byte-identical output (test), every injector has a unit test checking its labelled interval, Run #04 and #09 are generated, and the comma spike has a go/no-go note in DECISIONS.md.
 *Notes:* Physical faults act inside the model (`simulate(..., physical=[...])`), sensor faults rewrite channels after it. Pressure drift is an additive offset, so it also reads >0 at rest, which is what separates it from fade. Splits by seed: train 0–99, cal 100–139, test 140–199. `make data` writes 200 runs (~63 MB, gitignored). Run 09 is a long fade window (38–68 s) so several brake events fall inside it. The M1 detector sees run04 (dropout) and, as expected, nothing in run09 until M3. Comma spike: GO.
 
-**M3 Residual engine, detection and rule baseline.** All cross-checks, robust z-scoring, window merging, regime tracker (rolling brake gain + CUSUM), rule-based classifier, `engine.analyze()` returning `AnalysisResult`, event-level metrics.
+**M3 Residual engine, detection and rule baseline. ✅ done** All cross-checks, robust z-scoring, window merging, regime tracker (rolling brake gain + CUSUM), rule-based classifier, `engine.analyze()` returning `AnalysisResult`, event-level metrics.
 *Done when:* FP ≤1/run on clean test runs; rule-baseline numbers come out of `make bench`; the end-to-end golden test passes.
+*Notes:* 18 residuals (3 speed pairs with a physics slip correction, IMU vs speed slope, pressure at rest, disc-temperature model, per-channel noise level and spike), each z-scored with its own floor from `config/`. Regime tracker = brake gain per event vs a fixed healthy ratio + CUSUM, plus a re-acceleration mass estimate that separates load change from weak brakes. Schema is v2 (`Incident.evidence`, `AnalysisResult.regime_trace`). Clean-run FP is 0.0 on train, cal and test (only 15 clean test runs exist, not 50). The M1 `run01` sample was retired (2 channels cannot feed the full engine), run04 is the golden run. Known limits, reported by `make bench`: physical faults are only visible during braking (about 40% of load-change windows contain no brake event), and a hot disc stays faded after the injected window, so those score low at IoU 0.5 but high with any overlap.
 
 **M4 Classifier, SHAP and conformal.** Residual features, GBT (family → kind), SHAP per incident, split-conformal expected-signal band, `scripts/train.py`, full benchmark (GBT vs rules, coverage@90), CI benchmark step.
 *Done when:* benchmark.md is generated in CI from test runs only; coverage@90 is reported with its observed value; models are committed and reproducible from seed.

@@ -1,6 +1,6 @@
 """1-D longitudinal bike model with redundant, noisy sensors.
 
-simulate_stop() is the M1 constant-decel stop (kept for the sample run and its golden test).
+simulate_stop() is the M1 constant-decel stop (M1 walking skeleton, kept for its physics tests).
 simulate() is the M2 model: drag, rolling resistance, hydraulic brake with disc temperature
 and fade, wheel slip, per-channel noise. Physical faults act inside the model.
 """

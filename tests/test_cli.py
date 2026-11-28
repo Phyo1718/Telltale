@@ -14,10 +14,10 @@ from telltale.schema import SCHEMA_VERSION
 def test_golden_end_to_end(tmp_path):
     df, meta, faults = make_run()
     res = engine.analyze(df, meta, io.load_config("config/bike_sensors.yaml")).to_dict()
-    assert res["version"] == SCHEMA_VERSION == 1
+    assert res["version"] == SCHEMA_VERSION == 2
     assert json.loads(json.dumps(res)) == res  # JSON-serialisable
     assert [(i["kind"], i["channel"]) for i in res["incidents"]] == [("dropout", "v_front")]
-    assert abs(res["incidents"][0]["t_start"] - faults[0].t_start) < 0.1
+    assert abs(res["incidents"][0]["t_start"] - faults[0].t_start) < 0.5  # smoothing pads edges
 
 
 def test_cli_writes_offline_report(tmp_path):
