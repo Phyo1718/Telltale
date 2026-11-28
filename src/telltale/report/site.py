@@ -21,7 +21,12 @@ def _summary(result) -> str:
 
 
 def build_site(
-    samples: Path, out: Path, config: Path, model: Path | None, bench_md: Path | None
+    samples: Path,
+    out: Path,
+    config: Path,
+    model: Path | None,
+    bench_md: Path | None,
+    app_data: Path | None = None,
 ) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     cfg = io.load_config(config)
@@ -32,6 +37,8 @@ def build_site(
     for name in RUNS:
         df, meta = io.load_run(samples / f"{name}.parquet")
         result = engine.analyze(df, meta, cfg, bundle)
+        if app_data:
+            io.save_result(df, result, app_data)
         (out / f"{name}.html").write_text(dossier_html(df, result, pages), encoding="utf-8")
         written.append(out / f"{name}.html")
         fam = result.incidents[0].family if result.incidents else "none"

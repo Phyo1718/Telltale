@@ -57,9 +57,10 @@ def site(
     config: Path = DEFAULT_CONFIG,
     model: Path = DEFAULT_MODEL,
     bench: Path = Path("site/benchmark.md"),
+    app_data: Path = Path("app/data"),
 ) -> None:
-    """Build the whole Pages site: index, run dossiers and the benchmark page."""
-    for p in build_site(samples, out, config, model, bench):
+    """Build the Pages site and the precomputed result files the Streamlit app reads."""
+    for p in build_site(samples, out, config, model, bench, app_data):
         typer.echo(f"wrote {p} ({p.stat().st_size / 1e6:.2f} MB)")
 
 

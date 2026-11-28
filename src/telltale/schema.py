@@ -51,3 +51,13 @@ class AnalysisResult:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> AnalysisResult:
+        return cls(
+            meta=RunMeta(**d["meta"]),
+            incidents=[Incident(**i) for i in d["incidents"]],
+            residual_summary=d["residual_summary"],
+            regime_trace=d.get("regime_trace", []),
+            version=d["version"],
+        )

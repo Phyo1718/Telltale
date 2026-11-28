@@ -1,6 +1,6 @@
 # PLAN — Telltale
 
-Status: **in progress** (M1-M5 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
+Status: **in progress** (M1-M5 done, M6 built, awaiting Cloud deploy). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
 
 ## Goal
 For each flagged window in multi-channel vehicle telemetry, say whether **the sensor is lying or the physics is changing**, explain why, and show what the signal should have read. Ship it as a CLI, a single-file HTML dossier (GitHub Pages) and a one-screen Streamlit inspector, with a CI-generated benchmark.
@@ -89,8 +89,9 @@ telltale/
 *Done when:* on a phone, the dropout-vs-fade story is clear in <10 s (checked on a real phone); works offline; no external requests (test greps the HTML for `http`).
 *Notes:* `telltale site` (`make report`) builds index, run04, run09 and benchmark pages. plotly.js is inlined once per dossier (~5.2 MB each); index and benchmark pages carry no charts. Incident cards show verdict badge, `rule_violated` sentence (already plain English from `rules.py`, so no separate explanations file), measured vs expected line with conformal band, and SHAP bars. `benchmark.md` is converted by a small built-in function (no markdown dependency). Charts have dragmode off so one-finger drag scrolls the page. Verify caught a bug the tests missed: plotly.js was inlined with the overview chart, which sits below the cards, so card charts threw `Plotly is not defined`. It is now inlined once at the top of the page (test added). Checked in an emulated 360 px phone (no horizontal scroll, 3 charts render, verdict visible above the fold). Real-phone check done by Phyo.
 
-**M6 Streamlit Replay Inspector.** Scenario picker → zoomable timeline → "Why was this flagged?" panel, reusing `charts.py` and precomputed results.
+**M6 Streamlit Replay Inspector. 🟡 built, deploy pending** Scenario picker → zoomable timeline → "Why was this flagged?" panel, reusing `charts.py` and precomputed results.
 *Done when:* deployed on Streamlit Community Cloud; cold load uses no shap/sklearn; the link is in the README.
+*Notes:* `make report` also writes `app/data/<run>.parquet` + `.result.json` (committed, ~650 KB each pair; a test fails if they go stale). The app puts `../src` on `sys.path` and imports only `telltale.charts` and `schema` (test asserts shap/sklearn never load). `AnalysisResult.from_dict` added to `schema.py` (no field change, version stays 3). Streamlit added to `requirements-dev.txt` for `AppTest`. Still to do by Phyo: create the app on Streamlit Community Cloud (repo Phyo1718/Telltale, branch main, main file `app/streamlit_app.py`, requirements `app/requirements.txt`) and send me the URL for the README.
 
 **M7 Real data and README.** `extract_comma_sample.py` (one-off, not in CI), `car_comma.yaml`, injected faults on real signals, real-data dossier, README with GIF, two buttons, architecture diagram and the generated benchmark table. Name finalised.
 *Done when:* a clean clone + `make report` reproduces every published report; README is complete per the global rules.
