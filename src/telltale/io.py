@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from telltale.schema import InjectedFault, RunMeta
+from telltale.schema import AnalysisResult, InjectedFault, RunMeta
 
 
 def load_config(path: str | Path) -> dict:
@@ -33,6 +33,18 @@ def load_run(path: str | Path) -> tuple[pd.DataFrame, RunMeta]:
     else:
         meta = RunMeta(id=path.stem, title=path.stem, source="real")
     return df, meta
+
+
+def save_result(df: pd.DataFrame, result: AnalysisResult, out_dir: str | Path) -> None:
+    """Precomputed inputs for the app: <id>.parquet + <id>.result.json."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out_dir / f"{result.meta.id}.parquet", index=False)
+    (out_dir / f"{result.meta.id}.result.json").write_text(json.dumps(result.to_dict()))
+
+
+def load_result(path: str | Path) -> AnalysisResult:
+    return AnalysisResult.from_dict(json.loads(Path(path).read_text()))
 
 
 def save_model(bundle, path: str | Path) -> None:
