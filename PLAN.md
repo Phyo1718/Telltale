@@ -1,6 +1,6 @@
 # PLAN — Telltale
 
-Status: **in progress** (M1, M2, M3 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
+Status: **in progress** (M1-M4 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
 
 ## Goal
 For each flagged window in multi-channel vehicle telemetry, say whether **the sensor is lying or the physics is changing**, explain why, and show what the signal should have read. Ship it as a CLI, a single-file HTML dossier (GitHub Pages) and a one-screen Streamlit inspector, with a CI-generated benchmark.
@@ -81,8 +81,9 @@ telltale/
 *Done when:* FP ≤1/run on clean test runs; rule-baseline numbers come out of `make bench`; the end-to-end golden test passes.
 *Notes:* 18 residuals (3 speed pairs with a physics slip correction, IMU vs speed slope, pressure at rest, disc-temperature model, per-channel noise level and spike), each z-scored with its own floor from `config/`. Regime tracker = brake gain per event vs a fixed healthy ratio + CUSUM, plus a re-acceleration mass estimate that separates load change from weak brakes. Schema is v2 (`Incident.evidence`, `AnalysisResult.regime_trace`). Clean-run FP is 0.0 on train, cal and test (only 15 clean test runs exist, not 50). The M1 `run01` sample was retired (2 channels cannot feed the full engine), run04 is the golden run. Known limits, reported by `make bench`: physical faults are only visible during braking (about 40% of load-change windows contain no brake event), and a hot disc stays faded after the injected window, so those score low at IoU 0.5 but high with any overlap.
 
-**M4 Classifier, SHAP and conformal.** Residual features, GBT (family → kind), SHAP per incident, split-conformal expected-signal band, `scripts/train.py`, full benchmark (GBT vs rules, coverage@90), CI benchmark step.
+**M4 Classifier, SHAP and conformal. ✅ done** Residual features, GBT (family → kind), SHAP per incident, split-conformal expected-signal band, `scripts/train.py`, full benchmark (GBT vs rules, coverage@90), CI benchmark step.
 *Done when:* benchmark.md is generated in CI from test runs only; coverage@90 is reported with its observed value; models are committed and reproducible from seed.
+*Notes:* SHAP's TreeExplainer only supports sklearn GBT for binary targets, so the kind level is one binary GBT per label (one-vs-rest) and SHAP explains the winning one. Family is a single binary GBT. Windows and the sensor channel still come from the cross-checks (odd one out). Trained on seeds 0-99 plus 1000 extra simulator seeds outside every split (chosen by grouped CV on training rows); calibration seeds 100-139 only set the conformal band; test seeds 140-199 are only scored. Schema v3 adds `Incident.shap` and `Incident.expected`. `make bench` compares rules and GBT on the same windows and reports coverage and band width per channel. Result, stated plainly in benchmark.md: GBT and rules are a tie on kind macro-F1 within the noise of ~65 test incidents, both 100% on sensor-vs-physical. CI regenerates data, retrains, checks conformal drift (`scripts/check_drift.py`, needs models/ committed), benchmarks and publishes.
 
 **M5 Dossier.** Verdict badges, expected line + band, SHAP bars, violated rule in plain English, synthetic/real labels, mobile layout, Run #04 + #09 + benchmark page published on Pages.
 *Done when:* on a phone, the dropout-vs-fade story is clear in <10 s (checked on a real phone); works offline; no external requests (test greps the HTML for `http`).

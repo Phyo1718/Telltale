@@ -10,7 +10,9 @@ from telltale.report.render import render_report
 
 app = typer.Typer(add_completion=False, help="Sensor fault vs physical regime shift forensics.")
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "bike_sensors.yaml"
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG = ROOT / "config" / "bike_sensors.yaml"
+DEFAULT_MODEL = ROOT / "models" / "classifier.joblib"
 
 
 @app.callback()
@@ -23,14 +25,24 @@ def analyze(
     run: Path,
     config: Path = DEFAULT_CONFIG,
     out: Path = Path("report.html"),
+    model: Path = DEFAULT_MODEL,
+    rules_only: bool = typer.Option(False, "--rules-only", help="Skip the GBT, use the rules."),
     open_browser: bool = typer.Option(True, "--open/--no-open"),
 ) -> None:
     """Analyze a run, print a summary and write a single-file HTML report."""
     df, meta = io.load_run(run)
-    result = engine.analyze(df, meta, io.load_config(config))
-    typer.echo(f"{meta.title} [{meta.source}]: {len(result.incidents)} incident(s)")
+    bundle = None if rules_only or not model.exists() else io.load_model(model)
+    result = engine.analyze(df, meta, io.load_config(config), bundle)
+    method = "gbt" if bundle else "rules"
+    typer.echo(f"{meta.title} [{meta.source}, {method}]: {len(result.incidents)} incident(s)")
     for i in result.incidents:
-        typer.echo(f"  #{i.id} {i.family}/{i.kind} on {i.channel}  {i.t_start:.2f}-{i.t_end:.2f} s")
+        conf = f"  score {i.confidence:.2f}" if i.confidence is not None else ""
+        typer.echo(
+            f"  #{i.id} {i.family}/{i.kind} on {i.channel}  {i.t_start:.2f}-{i.t_end:.2f} s{conf}"
+        )
+        if i.shap:
+            top = ", ".join(f"{k} {v:+.2f}" for k, v in list(i.shap.items())[:3])
+            typer.echo(f"      why: {top}")
     path = render_report(df, result, out)
     typer.echo(f"report: {path}")
     if open_browser:

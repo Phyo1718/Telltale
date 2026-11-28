@@ -33,3 +33,16 @@ def load_run(path: str | Path) -> tuple[pd.DataFrame, RunMeta]:
     else:
         meta = RunMeta(id=path.stem, title=path.stem, source="real")
     return df, meta
+
+
+def save_model(bundle, path: str | Path) -> None:
+    import joblib
+
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(bundle, path, compress=3)
+
+
+def load_model(path: str | Path):
+    import joblib
+
+    return joblib.load(path)

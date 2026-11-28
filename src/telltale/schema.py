@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
-SCHEMA_VERSION = 2  # v2: Incident.evidence, AnalysisResult.regime_trace
+SCHEMA_VERSION = 3  # v3: Incident.shap, .expected (v2: evidence, regime_trace)
 
 
 @dataclass
@@ -37,6 +37,8 @@ class Incident:
     confidence: float | None
     rule_violated: str
     evidence: dict = field(default_factory=dict)
+    shap: dict = field(default_factory=dict)  # feature -> SHAP value (GBT only)
+    expected: dict | None = None  # {channel, t[], mean[], lo[], hi[]} (GBT bundle only)
 
 
 @dataclass

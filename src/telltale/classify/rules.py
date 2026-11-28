@@ -70,7 +70,7 @@ def _count_flagged(name: str, resid: pd.DataFrame, mask: pd.Series, cfg: dict) -
     return int((z[mask].abs() > p["z_threshold"]).sum())
 
 
-def _longest_run(mask: pd.Series) -> int:
+def longest_run(mask: pd.Series) -> int:
     """Length of the longest run of consecutive True values."""
     m = mask.to_numpy().astype(int)
     edges = np.flatnonzero(np.diff(np.r_[0, m, 0]))
@@ -85,10 +85,10 @@ def sensor_kind(
     x = df.loc[m, ch]
     fs = cfg["sample_rate_hz"]
     # Runs, not fractions: the reported window is padded by the residual smoothing.
-    if _longest_run(x == 0.0) >= rc["min_flat_run_s"] * fs:
+    if longest_run(x == 0.0) >= rc["min_flat_run_s"] * fs:
         return "dropout"
     lag = max(1, round(cfg["sample_rate_hz"] / cfg["sim"]["gps_rate_hz"])) if ch == "v_gps" else 1
-    if _longest_run(x.diff(lag) == 0.0) >= rc["min_flat_run_s"] * fs:
+    if longest_run(x.diff(lag) == 0.0) >= rc["min_flat_run_s"] * fs:
         return "stuck"
     jump = f"jump_{ch}"
     n_jump = _count_flagged(jump, resid, m, cfg) if jump in resid else 0
@@ -137,18 +137,35 @@ def rule_text(kind: str, ch: str) -> str:
     return RULES[kind].format(ch=ch)
 
 
+def shift_rows(g: Group, trace: list[dict]) -> list[dict]:
+    """Regime-trace rows flagged as a shift that overlap the group."""
+    return [r for r in trace if r["shift"] and r["t_start"] <= g.t_end and r["t_end"] >= g.t_start]
+
+
+def candidate_channel(g: Group) -> str | None:
+    """Sensor channel the cross-checks point to, or None when only the regime tracker fired.
+
+    The disc-temperature check alone can only mean a sensor fault; with a gain drop it is fade.
+    """
+    sensorish = {e.detector: e for e in g.events if e.detector not in {REGIME, "r_disc_model_c"}}
+    return sensor_channel(sensorish)
+
+
+def evidence_of(g: Group, rows: list[dict]) -> dict:
+    evidence: dict = {"detectors": {e.detector: round(e.peak_z, 1) for e in g.events}}
+    if rows:
+        evidence["gain_ratio_min"] = round(min(r["gain_ratio"] for r in rows), 3)
+        evidence["T_disc_c_max"] = round(max(r["T_disc_c"] for r in rows), 1)
+    return evidence
+
+
 def classify(
     g: Group, df: pd.DataFrame, resid: pd.DataFrame, trace: list[dict], cfg: dict
 ) -> Verdict:
     fired = {e.detector: e for e in g.events}
-    rows = [r for r in trace if r["shift"] and r["t_start"] <= g.t_end and r["t_end"] >= g.t_start]
-    # The disc-temperature check alone can only mean a sensor fault; with a gain drop it is fade.
-    sensorish = {d: e for d, e in fired.items() if d not in {REGIME, "r_disc_model_c"}}
-    ch = sensor_channel(sensorish)
-    evidence: dict = {"detectors": {d: round(e.peak_z, 1) for d, e in fired.items()}}
-    if rows:
-        evidence["gain_ratio_min"] = round(min(r["gain_ratio"] for r in rows), 3)
-        evidence["T_disc_c_max"] = round(max(r["T_disc_c"] for r in rows), 1)
+    rows = shift_rows(g, trace)
+    ch = candidate_channel(g)
+    evidence = evidence_of(g, rows)
     if ch is None and rows:
         kind = physical_kind(rows, fired, cfg)
         return Verdict("brake", "physical", kind, rule_text(kind, "brake"), evidence)

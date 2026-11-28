@@ -29,9 +29,9 @@ def test_imu_check_outranks_pressure_at_rest():
     assert rules.sensor_channel(_ev("r_pressure_rest_bar")) == "p_brake"
 
 
-def test_longest_run():
-    assert rules._longest_run(pd.Series([0, 1, 1, 1, 0, 1, 1], dtype=bool)) == 3
-    assert rules._longest_run(pd.Series([0, 0], dtype=bool)) == 0
+def testlongest_run():
+    assert rules.longest_run(pd.Series([0, 1, 1, 1, 0, 1, 1], dtype=bool)) == 3
+    assert rules.longest_run(pd.Series([0, 0], dtype=bool)) == 0
 
 
 def _kinds(df):
