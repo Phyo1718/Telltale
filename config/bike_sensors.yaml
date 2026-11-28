@@ -1,0 +1,7 @@
+# M1: only what the walking skeleton needs. Thresholds live here, not in code.
+sample_rate_hz: 50
+detect:
+  residual: v_front_minus_rear_mps
+  z_threshold: 6.0        # robust z (median/MAD) above which a sample is flagged
+  min_duration_s: 0.3     # drop shorter blips
+  merge_gap_s: 0.5        # merge flagged samples closer than this

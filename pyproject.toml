@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telltale-telemetry"
+version = "0.1.0"
+description = "Sensor fault vs physical regime shift forensics for vehicle telemetry"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy", "pandas", "pyarrow", "plotly", "jinja2", "pyyaml", "typer",
+]
+
+[project.scripts]
+telltale = "telltale.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"telltale.report" = ["templates/*.j2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
