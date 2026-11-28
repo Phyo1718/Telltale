@@ -4,7 +4,7 @@ Telemetry forensics: for each flagged window, decide **sensor fault vs physical 
 Plan: `PLAN.md` (work one milestone at a time). Rationale: `DECISIONS.md`. Original brief: `docs/brief.md` (do not edit).
 
 ## Stack
-- Python 3.11+, `.venv`, pinned `requirements.txt` (+ `requirements-dev.txt`), package metadata in `pyproject.toml` (src layout, dist name `telltale-telemetry`, import `telltale`).
+- Python 3.11+, `.venv`, `requirements.txt` (+ `requirements-dev.txt`) with `>=` lower-bound pins, not strict `==`; package metadata in `pyproject.toml` (src layout, dist name `telltale-telemetry`, import `telltale`).
 - numpy, pandas, pyarrow, scikit-learn, shap, plotly, jinja2, pyyaml, typer. Dev: pytest, ruff.
 - App: Streamlit with its own light `app/requirements.txt` (no shap/sklearn).
 - CI/deploy: GitHub Actions → GitHub Pages. App on Streamlit Community Cloud.

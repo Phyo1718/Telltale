@@ -32,3 +32,9 @@ Status: **proposed** (awaiting approval). ⚠ = hard to change later.
 - Classification: sensor-vs-physical accuracy plus fault-type macro-F1, GBT vs rule baseline.
 - Uncertainty: empirical coverage of the 90% band on test runs, and mean band width.
 - Hard negative included on purpose: **brake-pressure sensor drift vs real brake fade** (both reduce decel per bar). Disc temperature and the other channels staying consistent are what separate them.
+
+## Spike: comma2k19 sample (M2, 2026-11-28) — **GO**
+- Source: the Hugging Face mirror `commaai/comma2k19` (MIT) has a `data/demo-*.parquet` split (3 files, ~75–80 MB each, 64 segments in total) with the processed logs. No need to pull the 9 GB `raw_data/Chunk_*.zip` files.
+- Checked one segment (`b0c9d2329ad1606b|2018-07-27--06-03-57/10`, 60 s): 4 wheel speeds at ~83 Hz (`CAN__wheel_speed`, shape N×4, no NaNs), CAN speed (~83 Hz), accelerometer 110 Hz (N×3), u-blox GNSS 5 Hz (N×6). So the channels `car_comma.yaml` needs are all there, at different rates, so M7 must resample to one grid.
+- Caveats for M7: (1) that segment is steady highway cruise (30–33 m/s) with no hard braking, so pick a segment with braking and a stop; (2) a car has no brake-pressure or disc-temperature channels, so only the wheel/GPS/IMU cross-checks apply (as already stated above); (3) the GNSS column meaning (speed index) is not yet confirmed; (4) the raw download is ~80 MB and is not committed. `extract_comma_sample.py` downloads one demo file, writes ≤5 MB to `data/samples/`.
+- Not done in M2: no extraction script yet (M7).

@@ -1,6 +1,6 @@
 # PLAN — Telltale
 
-Status: **proposed**. Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
+Status: **in progress** (M1, M2 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
 
 ## Goal
 For each flagged window in multi-channel vehicle telemetry, say whether **the sensor is lying or the physics is changing**, explain why, and show what the signal should have read. Ship it as a CLI, a single-file HTML dossier (GitHub Pages) and a one-screen Streamlit inspector, with a CI-generated benchmark.
@@ -69,11 +69,13 @@ telltale/
 
 ## Milestones (one session each)
 
-**M1 Walking skeleton.** Minimal simulator (constant-decel stop) + dropout injector → one residual (`v_front − v_rear`) → threshold detection → `telltale analyze run.parquet` prints one incident and writes `report.html` with one Plotly chart and a shaded interval → CI runs ruff + pytest and deploys the report to Pages.
+**M1 Walking skeleton. ✅ done** Minimal simulator (constant-decel stop) + dropout injector → one residual (`v_front − v_rear`) → threshold detection → `telltale analyze run.parquet` prints one incident and writes `report.html` with one Plotly chart and a shaded interval → CI runs ruff + pytest and deploys the report to Pages.
 *Done when:* the Pages URL shows the report; `make test` is green; report size is recorded in the README.
+*Notes:* Global (not rolling) median/MAD z-score, because a rolling baseline absorbs a sustained dropout. CI uses Python 3.12 (numpy 2.5.5 needs it); `requirements.txt` uses `>=` lower bounds. Live at https://phyo1718.github.io/Telltale/ (4.85 MB).
 
-**M2 Simulator and fault library.** 1-D bike model (drag, rolling resistance, brake gain, disc temperature, slip, noise), `bike_sensors.yaml`, injectors for dropout/stuck/spike/drift/noise-burst + brake fade/degradation/load change + pressure-drift hard negative, seeded dataset generator (train/cal/test split by seed). Spike on the comma sample.
+**M2 Simulator and fault library. ✅ done** 1-D bike model (drag, rolling resistance, brake gain, disc temperature, slip, noise), `bike_sensors.yaml`, injectors for dropout/stuck/spike/drift/noise-burst + brake fade/degradation/load change + pressure-drift hard negative, seeded dataset generator (train/cal/test split by seed). Spike on the comma sample.
 *Done when:* the same seed gives byte-identical output (test), every injector has a unit test checking its labelled interval, Run #04 and #09 are generated, and the comma spike has a go/no-go note in DECISIONS.md.
+*Notes:* Physical faults act inside the model (`simulate(..., physical=[...])`), sensor faults rewrite channels after it. Pressure drift is an additive offset, so it also reads >0 at rest, which is what separates it from fade. Splits by seed: train 0–99, cal 100–139, test 140–199. `make data` writes 200 runs (~63 MB, gitignored). Run 09 is a long fade window (38–68 s) so several brake events fall inside it. The M1 detector sees run04 (dropout) and, as expected, nothing in run09 until M3. Comma spike: GO.
 
 **M3 Residual engine, detection and rule baseline.** All cross-checks, robust z-scoring, window merging, regime tracker (rolling brake gain + CUSUM), rule-based classifier, `engine.analyze()` returning `AnalysisResult`, event-level metrics.
 *Done when:* FP ≤1/run on clean test runs; rule-baseline numbers come out of `make bench`; the end-to-end golden test passes.

@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "id": "run04",
+    "title": "Run 04: front wheel-speed dropout (sensor)",
+    "source": "synthetic",
+    "seed": 4
+  },
+  "faults": [
+    {
+      "kind": "dropout",
+      "family": "sensor",
+      "channel": "v_front",
+      "t_start": 40.0,
+      "t_end": 44.0,
+      "params": {}
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "id": "run09",
+    "title": "Run 09: brake fade (physical)",
+    "source": "synthetic",
+    "seed": 9
+  },
+  "faults": [
+    {
+      "kind": "brake_fade",
+      "family": "physical",
+      "channel": "brake",
+      "t_start": 38.0,
+      "t_end": 68.0,
+      "params": {
+        "heat_mult": 20.0
+      }
+    }
+  ]
+}
