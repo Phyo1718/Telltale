@@ -1,0 +1,91 @@
+# PLAN — Telltale
+
+Status: **proposed**. Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
+
+## Goal
+For each flagged window in multi-channel vehicle telemetry, say whether **the sensor is lying or the physics is changing**, explain why, and show what the signal should have read. Ship it as a CLI, a single-file HTML dossier (GitHub Pages) and a one-screen Streamlit inspector, with a CI-generated benchmark.
+
+## Non-goals (v1)
+PDF export, databases, deep learning, multi-page dashboards, lean/cornering dynamics, live streaming input, user accounts.
+
+## MVP = M1–M5 (CLI + dossier + benchmark on synthetic runs, deployed). M6–M7 = full v1.
+
+## Design
+
+**Architecture.** A single pure function, `telltale.engine.analyze(run, config, model) -> AnalysisResult`, is the only analysis path. Inputs (simulator output, CSV/Parquet, comma sample) are normalised to one channel layout described by a sensor YAML. The engine computes cross-check residuals, detects windows, tracks physical parameters, classifies, attaches SHAP and conformal bands, and returns a JSON-serialisable result. The CLI, the report renderer, the Streamlit app and the benchmark are thin consumers of that result. `charts.py` builds the Plotly figures used by both the report and the app.
+
+```mermaid
+flowchart LR
+  SIM[sim: bike model + fault injection] --> RUN[(run.parquet + labels.json)]
+  REAL[comma2k19 sample + injected faults] --> RUN
+  CFG[config/*.yaml] --> ENG
+  RUN --> ENG[engine.analyze]
+  MODEL[(models/*.joblib + conformal.json)] --> ENG
+  ENG --> RES[(result.json)]
+  RES --> CLI[CLI summary]
+  RES --> REP[report.html via Jinja2 + charts.py]
+  RES --> APP[Streamlit Inspector via charts.py]
+  RES --> BENCH[benchmark.md/json]
+  REP --> PAGES[GitHub Pages]
+```
+
+```
+telltale/
+├── pyproject.toml  requirements.txt  requirements-dev.txt  Makefile
+├── config/            bike_sensors.yaml  car_comma.yaml
+├── src/telltale/
+│   ├── cli.py  engine.py  schema.py  io.py  charts.py
+│   ├── sim/           vehicle.py  faults.py  scenarios.py
+│   ├── residuals.py   detect.py  regime.py
+│   ├── classify/      features.py  rules.py  model.py
+│   ├── uncertainty.py explain.py  benchmark.py
+│   └── report/        render.py  templates/dossier.html.j2
+├── app/               streamlit_app.py  requirements.txt
+├── scripts/           generate_dataset.py  train.py  extract_comma_sample.py
+├── models/            classifier.joblib  conformal.json        (committed, small)
+├── data/samples/      comma_sample.parquet  run04.parquet ...  (committed, <5 MB each)
+├── data/generated/    (gitignored)      site/  (gitignored build output)
+├── tests/
+└── .github/workflows/ci.yml
+```
+
+**Data model** (dataclasses in `schema.py`, serialised to JSON):
+- `Run`: DataFrame `t, v_front, v_rear, v_gps, a_imu, p_brake, T_disc?` plus `RunMeta{id, title, source: synthetic|real, seed, config}`.
+- `InjectedFault` (ground truth): `{kind, family: sensor|physical, channel, t_start, t_end, params}`.
+- `Incident`: `{id, t_start, t_end, channel, family, kind, confidence, rule_violated, shap: {feature: value}, expected: {t[], mean[], lo[], hi[]}}`.
+- `AnalysisResult`: `{meta, incidents[], residual_summary, regime_trace, version}`.
+- `BenchmarkReport`: `{detection P/R/delay, family_acc, kind_macroF1 (GBT vs rules), coverage@90, band_width, n_runs, seeds}`.
+
+**Key risks and early tests**
+| Risk | Early test |
+|---|---|
+| Wheel slip under hard braking triggers false sensor faults | M3: false-positive rate on 50 clean runs must be ≤1 incident/run before moving on |
+| Pressure-sensor drift looks like brake fade | M2 includes it as a hard negative. M3/M4 report its confusion row explicitly |
+| comma2k19 sample is hard to get or has unusable channels | Spike at the end of M2 (≤1 h): get one segment and check channels and rates. Fallback: "no real data in v1", stated in the README |
+| Inline Plotly makes the report too heavy on a phone | M1: measure file size and phone load. Fallback: partial plotly.js bundle |
+| SHAP/sklearn install or compatibility on M2 Mac | M4 starts with a 10-line SHAP smoke test |
+| Conformal exchangeability for time series | Calibrate on held-out runs and report empirical coverage honestly |
+| Streamlit Cloud cold start | README leads with the static dossier; the inspector is secondary |
+
+## Milestones (one session each)
+
+**M1 Walking skeleton.** Minimal simulator (constant-decel stop) + dropout injector → one residual (`v_front − v_rear`) → threshold detection → `telltale analyze run.parquet` prints one incident and writes `report.html` with one Plotly chart and a shaded interval → CI runs ruff + pytest and deploys the report to Pages.
+*Done when:* the Pages URL shows the report; `make test` is green; report size is recorded in the README.
+
+**M2 Simulator and fault library.** 1-D bike model (drag, rolling resistance, brake gain, disc temperature, slip, noise), `bike_sensors.yaml`, injectors for dropout/stuck/spike/drift/noise-burst + brake fade/degradation/load change + pressure-drift hard negative, seeded dataset generator (train/cal/test split by seed). Spike on the comma sample.
+*Done when:* the same seed gives byte-identical output (test), every injector has a unit test checking its labelled interval, Run #04 and #09 are generated, and the comma spike has a go/no-go note in DECISIONS.md.
+
+**M3 Residual engine, detection and rule baseline.** All cross-checks, robust z-scoring, window merging, regime tracker (rolling brake gain + CUSUM), rule-based classifier, `engine.analyze()` returning `AnalysisResult`, event-level metrics.
+*Done when:* FP ≤1/run on clean test runs; rule-baseline numbers come out of `make bench`; the end-to-end golden test passes.
+
+**M4 Classifier, SHAP and conformal.** Residual features, GBT (family → kind), SHAP per incident, split-conformal expected-signal band, `scripts/train.py`, full benchmark (GBT vs rules, coverage@90), CI benchmark step.
+*Done when:* benchmark.md is generated in CI from test runs only; coverage@90 is reported with its observed value; models are committed and reproducible from seed.
+
+**M5 Dossier.** Verdict badges, expected line + band, SHAP bars, violated rule in plain English, synthetic/real labels, mobile layout, Run #04 + #09 + benchmark page published on Pages.
+*Done when:* on a phone, the dropout-vs-fade story is clear in <10 s (checked on a real phone); works offline; no external requests (test greps the HTML for `http`).
+
+**M6 Streamlit Replay Inspector.** Scenario picker → zoomable timeline → "Why was this flagged?" panel, reusing `charts.py` and precomputed results.
+*Done when:* deployed on Streamlit Community Cloud; cold load uses no shap/sklearn; the link is in the README.
+
+**M7 Real data and README.** `extract_comma_sample.py` (one-off, not in CI), `car_comma.yaml`, injected faults on real signals, real-data dossier, README with GIF, two buttons, architecture diagram and the generated benchmark table. Name finalised.
+*Done when:* a clean clone + `make report` reproduces every published report; README is complete per the global rules.
