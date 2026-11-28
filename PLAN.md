@@ -1,6 +1,6 @@
 # PLAN — Telltale
 
-Status: **in progress** (M1-M4 done). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
+Status: **in progress** (M1-M4 done, M5 built, awaiting phone check). Original brief: `docs/brief.md`. Method rationale: `DECISIONS.md`.
 
 ## Goal
 For each flagged window in multi-channel vehicle telemetry, say whether **the sensor is lying or the physics is changing**, explain why, and show what the signal should have read. Ship it as a CLI, a single-file HTML dossier (GitHub Pages) and a one-screen Streamlit inspector, with a CI-generated benchmark.
@@ -85,8 +85,9 @@ telltale/
 *Done when:* benchmark.md is generated in CI from test runs only; coverage@90 is reported with its observed value; models are committed and reproducible from seed.
 *Notes:* SHAP's TreeExplainer only supports sklearn GBT for binary targets, so the kind level is one binary GBT per label (one-vs-rest) and SHAP explains the winning one. Family is a single binary GBT. Windows and the sensor channel still come from the cross-checks (odd one out). Trained on seeds 0-99 plus 1000 extra simulator seeds outside every split (chosen by grouped CV on training rows); calibration seeds 100-139 only set the conformal band; test seeds 140-199 are only scored. Schema v3 adds `Incident.shap` and `Incident.expected`. `make bench` compares rules and GBT on the same windows and reports coverage and band width per channel. Result, stated plainly in benchmark.md: GBT and rules are a tie on kind macro-F1 within the noise of ~65 test incidents, both 100% on sensor-vs-physical. CI regenerates data, retrains, checks conformal drift (`scripts/check_drift.py`, needs models/ committed), benchmarks and publishes.
 
-**M5 Dossier.** Verdict badges, expected line + band, SHAP bars, violated rule in plain English, synthetic/real labels, mobile layout, Run #04 + #09 + benchmark page published on Pages.
+**M5 Dossier. 🟡 built, phone check pending** Verdict badges, expected line + band, SHAP bars, violated rule in plain English, synthetic/real labels, mobile layout, Run #04 + #09 + benchmark page published on Pages.
 *Done when:* on a phone, the dropout-vs-fade story is clear in <10 s (checked on a real phone); works offline; no external requests (test greps the HTML for `http`).
+*Notes:* `telltale site` (`make report`) builds index, run04, run09 and benchmark pages. plotly.js is inlined once per dossier (~5.2 MB each); index and benchmark pages carry no charts. Incident cards show verdict badge, `rule_violated` sentence (already plain English from `rules.py`, so no separate explanations file), measured vs expected line with conformal band, and SHAP bars. `benchmark.md` is converted by a small built-in function (no markdown dependency). Charts have dragmode off so one-finger drag scrolls the page. Verify caught a bug the tests missed: plotly.js was inlined with the overview chart, which sits below the cards, so card charts threw `Plotly is not defined`. It is now inlined once at the top of the page (test added). Checked in an emulated 360 px phone (no horizontal scroll, 3 charts render, verdict visible above the fold). Not yet checked: the <10 s story on a real phone.
 
 **M6 Streamlit Replay Inspector.** Scenario picker → zoomable timeline → "Why was this flagged?" panel, reusing `charts.py` and precomputed results.
 *Done when:* deployed on Streamlit Community Cloud; cold load uses no shap/sklearn; the link is in the README.

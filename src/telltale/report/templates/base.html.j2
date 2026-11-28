@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telltale — {% block title %}{% endblock %}</title>
+<style>
+  :root{color-scheme:light;--sensor:#b42318;--phys:#175cd3;--mute:#5b6470;--line:#e4e7ec}
+  *{box-sizing:border-box}
+  body{font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:860px;padding:16px;color:#1a1a1a;background:#fff}
+  nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.9rem;margin-bottom:12px}
+  nav a{color:var(--phys)}
+  h1{font-size:1.5rem;margin:.2rem 0}
+  h2{font-size:1.2rem;margin:1.6rem 0 .4rem}
+  h3{font-size:1.05rem;margin:1.2rem 0 .3rem}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.8rem;background:#eee}
+  .src{background:#fef0c7;color:#7a2e0e}
+  .muted{color:var(--mute);font-size:.9rem}
+  .card{border:1px solid var(--line);border-left:6px solid var(--mute);border-radius:8px;padding:12px;margin:16px 0}
+  .card.sensor{border-left-color:var(--sensor)}
+  .card.physical{border-left-color:var(--phys)}
+  .verdict{display:inline-block;color:#fff;font-weight:700;letter-spacing:.04em;padding:3px 10px;border-radius:4px;font-size:.85rem}
+  .sensor .verdict{background:var(--sensor)}
+  .physical .verdict{background:var(--phys)}
+  .headline{font-size:1.25rem;font-weight:700;margin:.5rem 0 .2rem}
+  .why{margin:.2rem 0 .6rem}
+  .chart{width:100%;overflow:hidden}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;font-size:.85rem;margin:.5rem 0}
+  th,td{border:1px solid var(--line);padding:3px 8px;text-align:left;white-space:nowrap}
+  th{background:#f9fafb}
+  code{background:#f2f4f7;padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<nav><a href="index.html">Telltale</a>{% for p in pages %}<a href="{{ p.href }}">{{ p.label }}</a>{% endfor %}</nav>
+{% block body %}{% endblock %}
+</body>
+</html>

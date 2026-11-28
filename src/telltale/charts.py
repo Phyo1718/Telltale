@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
-from telltale.schema import AnalysisResult
+from telltale.schema import AnalysisResult, Incident
 
 MAX_POINTS = 5000
 
@@ -38,4 +38,72 @@ def speed_figure(df: pd.DataFrame, result: AnalysisResult) -> go.Figure:
         legend={"orientation": "h"},
         template="plotly_white",
     )
+    return fig
+
+
+_SENSOR, _PHYSICAL = "#b42318", "#175cd3"
+_CARD = {
+    "margin": {"l": 48, "r": 8, "t": 64, "b": 36},
+    "legend": {"orientation": "h", "y": 1.02, "yanchor": "bottom"},
+    "template": "plotly_white",
+    "height": 300,
+    "dragmode": False,  # one-finger drag must scroll the page on a phone, not pan the chart
+}
+
+
+def incident_figure(df: pd.DataFrame, inc: Incident) -> go.Figure | None:
+    """Measured channel vs the expected line and its conformal band around one incident."""
+    exp = inc.expected
+    ch = exp["channel"] if exp else inc.channel
+    if ch not in df.columns:
+        return None
+    pad = max(2.0, 0.25 * (inc.t_end - inc.t_start))
+    d = df[(df.t >= inc.t_start - pad) & (df.t <= inc.t_end + pad)]
+    if d.empty:
+        return None
+    d = _decimate(d)
+    color = _SENSOR if inc.family == "sensor" else _PHYSICAL
+    fig = go.Figure()
+    if exp:
+        t = list(exp["t"])
+        fig.add_scatter(x=t, y=exp["hi"], line={"width": 0}, showlegend=False, hoverinfo="skip")
+        fig.add_scatter(
+            x=t,
+            y=exp["lo"],
+            line={"width": 0},
+            fill="tonexty",
+            fillcolor="rgba(100,100,100,0.22)",
+            name="expected band (90%)",
+            hoverinfo="skip",
+        )
+        fig.add_scatter(
+            x=t, y=exp["mean"], name="should have read", line={"color": "#333", "dash": "dash"}
+        )
+    fig.add_scatter(x=d.t, y=d[ch], name=f"{ch} measured", line={"color": color, "width": 1.8})
+    fig.add_vrect(x0=inc.t_start, x1=inc.t_end, fillcolor=color, opacity=0.10, line_width=0)
+    fig.update_layout(xaxis_title="time (s)", yaxis_title=ch, **_CARD)
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
+    return fig
+
+
+def shap_figure(inc: Incident, top: int = 5) -> go.Figure | None:
+    """Top SHAP values of the winning label's model (positive pushes towards the verdict)."""
+    if not inc.shap:
+        return None
+    items = sorted(inc.shap.items(), key=lambda kv: abs(kv[1]), reverse=True)[:top][::-1]
+    fig = go.Figure(
+        go.Bar(
+            x=[v for _, v in items],
+            y=[k for k, _ in items],
+            orientation="h",
+            marker_color=["#067647" if v >= 0 else "#b54708" for _, v in items],
+        )
+    )
+    fig.update_layout(
+        xaxis_title="SHAP value (towards ← against | for →)",
+        **{**_CARD, "height": 60 + 38 * len(items), "margin": {"l": 130, "r": 8, "t": 8, "b": 40}},
+    )
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(fixedrange=True)
     return fig
