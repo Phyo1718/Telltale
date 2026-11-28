@@ -5,3 +5,63 @@ detect:
   z_threshold: 6.0        # robust z (median/MAD) above which a sample is flagged
   min_duration_s: 0.3     # drop shorter blips
   merge_gap_s: 0.5        # merge flagged samples closer than this
+
+# --- M2: simulator ------------------------------------------------------------
+sim:
+  duration_s: 120.0
+  gps_rate_hz: 10
+  gravity_mps2: 9.81
+  mass_kg: 250.0               # bike + rider
+  drag_kg_per_m: 0.18          # F_drag = drag_kg_per_m * v^2
+  c_rr: 0.012
+  drive_force_max_n: 900.0
+  speed_kp_n_per_mps: 300.0    # cruise controller
+  v_target_mps: 15.0
+  brake:
+    gain_n_per_bar: 200.0
+    pressure_tau_s: 0.15       # first-order lag of the hydraulic pressure
+    heat_fraction: 0.5         # share of braking power that heats the disc
+    disc_heat_capacity_j_per_k: 1500.0
+    cool_h0_w_per_k: 8.0
+    cool_h1_w_per_k_per_mps: 1.5
+    t_ambient_c: 20.0
+    fade_onset_c: 100.0
+    fade_per_k: 0.01
+    fade_floor: 0.2
+  slip:                        # slip = coeff * (decel / g)^2, applied to the wheel speed
+    front: 0.01
+    rear: 0.03
+  noise:
+    v_wheel_mps: 0.05
+    v_gps_mps: 0.15
+    a_imu_mps2: 0.05
+    p_brake_bar: 0.05
+    t_disc_c: 0.5
+  imu_bias_mps2: 0.02
+  scenario:
+    brake_period_s: 12.0
+    brake_period_jitter_s: 3.0
+    brake_duration_s: [2.0, 4.0]
+    brake_pressure_bar: [3.0, 7.0]
+
+# --- M2: fault library --------------------------------------------------------
+faults:
+  # typical magnitude per channel, in the channel's unit; injectors scale from these
+  channel_scale:
+    v_front: 1.0
+    v_rear: 1.0
+    v_gps: 1.0
+    a_imu: 0.5
+    p_brake: 0.5
+    T_disc: 5.0
+  spike_magnitude_x: 8.0
+  spike_count: 5
+  drift_rate_x_per_s: 0.4
+  noise_burst_sigma_x: 1.0
+  fade_heat_mult: 20.0         # extra heating in the window (glazed pads, overload)
+  degradation_severity: 0.5    # fraction of brake gain lost
+  load_change_delta: 0.5       # fractional mass increase
+  duration_s: [4.0, 8.0]
+  slots_s: [[10.0, 45.0], [45.0, 80.0], [80.0, 115.0]]
+  p_fault_per_slot: 0.5
+  p_clean_run: 0.15
