@@ -7,19 +7,12 @@ import pandas as pd
 
 from telltale.benchmark import pred_label, truth_label
 from telltale.schema import AnalysisResult, InjectedFault
+from telltale.windows import window
 
 GAME_VERSION = 1
 PAD_S = 6.0  # seconds of context shown around the flagged window
-MAX_POINTS = 240  # per channel, keeps game.json small
-CHANNELS = ("v_front", "v_rear", "v_gps", "p_brake", "T_disc")
 # the hard negative from the benchmark: both lower decel per bar, only the sensor side lies
 HARD = {"pressure_drift", "brake_fade"}
-
-
-def _window(df: pd.DataFrame, t0: float, t1: float) -> dict:
-    d = df[(df.t >= t0 - PAD_S) & (df.t <= t1 + PAD_S)]
-    d = d.iloc[:: max(1, len(d) // MAX_POINTS)]
-    return {c: [round(float(x), 3) for x in d[c]] for c in ("t", *CHANNELS) if c in d}
 
 
 def _overlap(a0: float, a1: float, f: InjectedFault) -> float:
@@ -47,7 +40,7 @@ def make_rounds(
                 "engine_correct": inc.family == best.family,
                 "hard_negative": truth in HARD or pred in HARD,
                 "incident": result.to_dict()["incidents"][result.incidents.index(inc)],
-                "window": _window(df, inc.t_start, inc.t_end),
+                "window": window(df, inc.t_start, inc.t_end, PAD_S),
             }
         )
     return out

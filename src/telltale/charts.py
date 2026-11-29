@@ -132,8 +132,8 @@ def shap_figure(inc: Incident, top: int = 5) -> go.Figure | None:
     return fig
 
 
-def window_figure(df: pd.DataFrame, t_start: float, t_end: float) -> go.Figure:
-    """Game question view: all channels in a window, flagged span shaded, no verdict."""
+def window_figure(df: pd.DataFrame, t_start: float, t_end: float, shade: bool = True) -> go.Figure:
+    """All channels in a window, the flagged span shaded (unless `shade` is off), no verdict."""
     panels = [
         ("speed (m/s)", [c for c in ("v_front", "v_rear", "v_gps") if c in df]),
         ("brake (bar)", [c for c in ("p_brake",) if c in df]),
@@ -152,9 +152,16 @@ def window_figure(df: pd.DataFrame, t_start: float, t_end: float) -> go.Figure:
                 col=1,
             )
         fig.update_yaxes(title_text=title, row=row, col=1, fixedrange=True)
-        fig.add_vrect(
-            x0=t_start, x1=t_end, fillcolor=theme.MUTED, opacity=0.14, line_width=0, row=row, col=1
-        )
+        if shade:
+            fig.add_vrect(
+                x0=t_start,
+                x1=t_end,
+                fillcolor=theme.MUTED,
+                opacity=0.14,
+                line_width=0,
+                row=row,
+                col=1,
+            )
     fig.update_xaxes(title_text="time (s)", row=len(panels), col=1, fixedrange=True)
     fig.update_layout(
         **{
@@ -371,4 +378,22 @@ def replay_figure(series: dict, inc: Incident, t_now: float, pad: float = 4.0) -
         fig.update_yaxes(type="log", range=[np.log10(0.3), np.log10(top)], fixedrange=True)
     else:
         fig.update_yaxes(range=[0, ymax * 1.1], fixedrange=True)
+    return fig
+
+
+def error_figure(df: pd.DataFrame, error: dict) -> go.Figure:
+    """One benchmark error: engine window shaded, injected fault outlined (dashed)."""
+    inc, f = error["incident"], error["fault"]
+    span = inc or f
+    fig = window_figure(df, span["t_start"], span["t_end"], shade=inc is not None)
+    if f:
+        color = theme.SENSOR if f["family"] == "sensor" else theme.PHYSICAL
+        fig.add_vrect(
+            x0=f["t_start"],
+            x1=f["t_end"],
+            line={"color": color, "width": 2, "dash": "dash"},
+            fillcolor="rgba(0,0,0,0)",
+            row="all",
+            col=1,
+        )
     return fig

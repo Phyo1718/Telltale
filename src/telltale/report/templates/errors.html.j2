@@ -1,0 +1,23 @@
+{% extends "base.html.j2" %}
+{% block title %}What it got wrong{% endblock %}
+{% block body %}
+<script>{{ plotlyjs|safe }}</script>
+<h1>What it got wrong</h1>
+<div class="case"><span class="badge">source: synthetic</span><span class="muted">Held-out test runs, simulated bike, injected faults.</span></div>
+<hr class="rule2">
+<p>Every miss from the benchmark, not a hand-picked list: {{ cards|length }} in total
+({% for k, n in by_type.items() %}{{ n }} {{ labels[k]|lower }}{{ ", " if not loop.last }}{% endfor %}).
+Each shows the signal, the engine's window (shaded), the injected fault (dashed outline) and what misled it.
+The scoring protocol is the one on the <a href="benchmark.html">benchmark page</a>: a fault counts as found only if the engine's window overlaps it by at least half (IoU 0.5).</p>
+{% for k in labels %}{% set group = cards|selectattr("type", "equalto", k)|list %}{% if group %}
+<h2>{{ labels[k] }} ({{ group|length }})</h2>
+{% for c in group %}
+<section class="ex" id="error-{{ c.n }}">
+  <div class="ex-head"><span class="exid">ERR-{{ c.n }}</span><span class="badge">{{ c.label }}</span>
+    <span class="exid">{{ c.run_id }}</span>{% if c.family %}{{ verdict_html(c.family)|safe }}{% endif %}</div>
+  <table class="find"><thead><tr><th>What was true</th><th>What the engine said</th><th>What misled it</th></tr></thead>
+  <tbody><tr><td data-h="What was true">{{ c.truth }}</td><td data-h="What the engine said">{{ c.said }}</td><td data-h="What misled it">{{ c.misled }}</td></tr></tbody></table>
+  <div class="chart">{{ c.chart|safe }}</div>
+</section>
+{% endfor %}{% endif %}{% endfor %}
+{% endblock %}
