@@ -53,11 +53,16 @@ def make_rounds(
     return out
 
 
-def select_rounds(rounds: list[dict], n: int, rng: np.random.Generator) -> list[dict]:
-    """n rounds: one per truth kind first (variety), then random fill. Seeded, order shuffled."""
+def select_rounds(
+    rounds: list[dict], n: int, rng: np.random.Generator, min_hard: int = 0
+) -> list[dict]:
+    """n rounds: min_hard hard negatives, then one per truth kind (variety), then random fill.
+
+    Seeded, order shuffled."""
     pool = list(rounds)
     rng.shuffle(pool)
-    picked, seen = [], set()
+    picked = [r for r in pool if r.get("hard_negative")][:min_hard]
+    seen = {r["truth_kind"] for r in picked}
     for r in pool:
         if r["truth_kind"] not in seen:
             seen.add(r["truth_kind"])

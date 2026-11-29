@@ -10,7 +10,8 @@ from telltale.game import make_rounds, select_rounds, to_document
 from telltale.sim.scenarios import SPLITS, build_run
 
 ROOT = Path(__file__).resolve().parents[1]
-N_ROUNDS = 6
+N_ROUNDS = 12  # the pool a hand of 5 is dealt from
+MIN_HARD = 3
 GAME_SEED = 0
 
 
@@ -26,7 +27,7 @@ def collect(seeds=None) -> list[dict]:
 
 
 def build(n: int = N_ROUNDS, seed: int = GAME_SEED) -> dict:
-    return to_document(select_rounds(collect(), n, np.random.default_rng(seed)))
+    return to_document(select_rounds(collect(), n, np.random.default_rng(seed), MIN_HARD))
 
 
 def main() -> None:
