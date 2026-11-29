@@ -9,6 +9,7 @@
 {% if result.meta.source == "real" %}<p class="muted"><b>Real signals, injected faults, sensor faults only.</b> A car has no brake-pressure or disc-temperature channel, so physical shifts cannot be checked here. The rule classifier decides; there is no model score or expected band (the model is trained on the simulated bike).</p>{% endif %}
 <p class="muted">Each exhibit says whether the <b>sensor is lying</b> (the instrument is broken, the vehicle is fine) or the <b>physics changed</b> (the instrument is right, the vehicle really behaves differently), which rule it cites, and what the signal should have read.</p>
 <h2>{{ result.incidents|length }} incident{{ "" if result.incidents|length == 1 else "s" }}</h2>
+{% if strip %}<div class="chart" aria-label="Incident timeline">{{ strip|safe }}</div>{% endif %}
 {% if not cards %}<p>Nothing flagged: every redundant channel agrees and the brakes behave as expected.</p>{% endif %}
 {% for c in cards %}{% set i = c.inc %}
 <section class="ex" id="incident-{{ i.id }}">
@@ -17,6 +18,11 @@
   <div class="headline">{% if i.family == "sensor" %}The {{ i.channel }} sensor is lying: {{ i.kind|replace("_", " ") }}{% else %}The vehicle changed: {{ i.kind|replace("_", " ") }}{% endif %}</div>
   <table class="find"><thead><tr><th>Finding</th><th>Verdict</th><th>Cited rule</th></tr></thead>
   <tbody><tr><td data-h="Finding">{{ i.channel }} · {{ i.kind|replace("_", " ") }}</td><td data-h="Verdict">{{ "Sensor" if i.family == "sensor" else "Physical" }}</td><td data-h="Cited rule"><b>Rule violated:</b> {{ i.rule_violated }}</td></tr></tbody></table>
+  {% if c.fingerprint %}
+  <h3>Which cross-checks fired</h3>
+  <div class="chart">{{ c.fingerprint|safe }}</div>
+  <p class="muted">Each row compares redundant sensors or checks one channel's noise. A lying sensor lights every row that involves it; rows that do not involve it stay pale. That is how the odd one out is found.</p>
+  {% endif %}
   {% if c.signal %}
   <h3>{% if i.family != "sensor" %}Measured vs expected for this brake pressure{% elif i.expected %}What the sensor said vs what it should have read{% else %}What the sensor said vs the other sensors{% endif %}</h3>
   <div class="chart">{{ c.signal|safe }}</div>

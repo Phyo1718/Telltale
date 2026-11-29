@@ -9,7 +9,13 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from plotly.offline import get_plotlyjs
 
 from telltale import theme
-from telltale.charts import incident_figure, shap_figure, speed_figure
+from telltale.charts import (
+    fingerprint_figure,
+    incident_figure,
+    shap_figure,
+    speed_figure,
+    verdict_strip_figure,
+)
 from telltale.schema import AnalysisResult
 
 _env = Environment(
@@ -40,6 +46,7 @@ def dossier_html(df: pd.DataFrame, result: AnalysisResult, pages: list[dict] | N
             "inc": i,
             "signal": to_html(incident_figure(df, i)),
             "shap": to_html(shap_figure(i)),
+            "fingerprint": to_html(fingerprint_figure(result, i)),
         }
         for i in result.incidents
     ]
@@ -47,6 +54,7 @@ def dossier_html(df: pd.DataFrame, result: AnalysisResult, pages: list[dict] | N
         result=result,
         cards=cards,
         overview=overview,
+        strip=to_html(verdict_strip_figure(result)) if result.incidents else None,
         pages=pages or [],
         plotlyjs=get_plotlyjs(),
     )

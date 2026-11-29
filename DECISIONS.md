@@ -20,3 +20,10 @@ Status: **proposed** (awaiting approval). ⚠ = hard to change later. v1 decisio
 - Game score is not a benchmark. Benchmark numbers still come only from `make bench` or CI.
 - Uploaded runs are labelled `uploaded, rules only, no expected band`.
 - "What it got wrong" lists failures from `benchmark.json`, not hand-picked.
+
+## M4 decisions (2026-11-29)
+- **Max-pooled |z| in 0.5 s bins, not the 50 Hz series.** Mean-pooling would hide a 20 ms spike; max-pooling keeps "fired" meaning the same as in the detector. Rounded to 0.1, about 23 KB per bike run.
+- **Thresholds ride in the trace** so the app never needs the config to draw the line.
+- **Physical incidents replay brake-gain events, not a residual.** No cross-check residual fires for a fade (the regime tracker does), so a fake residual replay would mislead. The slider is honest about this in its label.
+- **Replay is Streamlit-first.** The dossier is static (strip + fingerprint); an inline-JS slider is the Pages port in the backlog.
+- **Log axis for the replay.** A dropout reaches |z| of hundreds, so a linear axis flattened the threshold into the floor.

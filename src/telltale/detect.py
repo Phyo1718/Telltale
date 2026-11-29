@@ -79,3 +79,25 @@ def group_events(events: list[Event], gap_s: float) -> list[Group]:
         else:
             groups.append(Group(e.t_start, e.t_end, [e]))
     return groups
+
+
+def pooled_trace(t: pd.Series, zf: pd.DataFrame, cfg: dict, bin_s: float = 0.5) -> dict:
+    """Downsampled per-residual |z| for the fingerprint and the replay.
+
+    Each bin keeps the largest |z| inside it (max-pool), so a short spike still lights its bin and
+    "fired" (|z| above the detector's threshold) means the same thing as in the detector."""
+    tt = t.to_numpy()
+    edges = np.arange(tt[0], tt[-1] + bin_s, bin_s)
+    idx = np.clip(np.digitize(tt, edges) - 1, 0, len(edges) - 2)
+    z = {}
+    for name in zf.columns:
+        a = np.abs(zf[name].to_numpy())
+        pooled = np.full(len(edges) - 1, np.nan)
+        np.fmax.at(pooled, idx, a)
+        z[name] = [None if np.isnan(x) else round(float(x), 1) for x in pooled]
+    return {
+        "bin_s": bin_s,
+        "t": [round(float(x), 2) for x in edges[:-1] + bin_s / 2],
+        "threshold": {n: detector_params(n, cfg)["z_threshold"] for n in zf.columns},
+        "z": z,
+    }
