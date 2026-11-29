@@ -11,7 +11,11 @@ import streamlit as st
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE))
 
+import ui  # noqa: E402
+
+from telltale import theme  # noqa: E402
 from telltale.charts import incident_figure, shap_figure, window_figure  # noqa: E402
 from telltale.schema import Incident  # noqa: E402
 
@@ -30,11 +34,10 @@ def main() -> None:
     inc = Incident(**r["incident"])
     df = pd.DataFrame(r["window"])
 
+    ui.chrome("Who's lying?")
     st.title("Who's lying?")
-    st.caption(
-        f"Round {i + 1} of {len(rounds)} · source: **{r['source']}** "
-        "(simulated bike, injected faults)"
-    )
+    st.caption(f"Round {i + 1} of {len(rounds)}")
+    ui.source_line(r["source"])
     st.write(
         "The grey span is where redundant sensors stopped agreeing. "
         "Is a **sensor** lying, or did the **physics** change?"
@@ -56,6 +59,7 @@ def main() -> None:
         f"**{'sensor fault' if truth == 'sensor' else 'physical shift'}** "
         f"({r['truth_kind'].replace('_', ' ')})."
     )
+    st.markdown(f'<div class="ex-head">{theme.verdict_html(truth)}</div>', unsafe_allow_html=True)
     engine = "agrees" if r["engine_correct"] else "got this one wrong"
     st.write(f"**Telltale {engine}:** {inc.rule_violated}")
     if r["hard_negative"]:

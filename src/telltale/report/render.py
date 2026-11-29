@@ -8,12 +8,14 @@ import pandas as pd
 from jinja2 import Environment, PackageLoader, select_autoescape
 from plotly.offline import get_plotlyjs
 
+from telltale import theme
 from telltale.charts import incident_figure, shap_figure, speed_figure
 from telltale.schema import AnalysisResult
 
 _env = Environment(
     loader=PackageLoader("telltale.report", "templates"), autoescape=select_autoescape()
 )
+_env.globals.update(theme_css=theme.css(), verdict_html=theme.verdict_html)
 _CFG = {"displayModeBar": False, "responsive": True}
 
 

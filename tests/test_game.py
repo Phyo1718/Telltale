@@ -60,7 +60,9 @@ def test_game_page_plays_a_round_and_reveal_matches_stored_verdict():
     doc = json.loads((ROOT / "app/data/game.json").read_text())
     at = AppTest.from_file(str(GAME), default_timeout=30).run()
     assert not at.exception
-    assert not any("Telltale" in m.value for m in at.markdown)  # verdict hidden before the guess
+    assert not any(
+        "Telltale agrees" in m.value or "wrong" in m.value for m in at.markdown
+    )  # verdict hidden before the guess
     at.button[0].click().run()
     assert not at.exception
     first = doc["rounds"][0]

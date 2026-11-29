@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T02:55:34.670857+00:00",
+  "title": "Design System: Telltale",
+  "extensions": {
+    "colorMeta": {
+      "docket-ink": {
+        "role": "primary",
+        "displayName": "Docket Ink",
+        "canonical": "#101828"
+      },
+      "sensor-red": {
+        "role": "secondary",
+        "displayName": "Sensor Red",
+        "canonical": "#b42318"
+      },
+      "physical-blue": {
+        "role": "secondary",
+        "displayName": "Physical Blue",
+        "canonical": "#175cd3"
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#fafaf7"
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page and exhibit titles."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Ids, times, channels, badges."
+      }
+    },
+    "shadows": [
+      {
+        "name": "entry-hover",
+        "value": "0 2px 10px rgba(16,24,40,.12)",
+        "purpose": "Hovered docket entry only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "620px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Verdict badge (sensor)",
+      "kind": "custom",
+      "refersTo": "verdict-sensor",
+      "description": "Sensor-fault verdict: diamond plus words.",
+      "html": "<span class=\"ds-verdict\"><svg viewBox=\"0 0 16 16\" width=\"13\" height=\"13\"><path d=\"M8 1.5 14.5 8 8 14.5 1.5 8Z\" fill=\"currentColor\"/></svg>SENSOR FAULT</span>",
+      "css": ".ds-verdict{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;font:700 .8rem ui-monospace,monospace;letter-spacing:.04em;border:2px solid #b42318;color:#b42318;background:#fee4e2}"
+    },
+    {
+      "name": "Verdict badge (physical)",
+      "kind": "custom",
+      "refersTo": "verdict-physical",
+      "description": "Physical-shift verdict: ring plus words.",
+      "html": "<span class=\"ds-verdict\"><svg viewBox=\"0 0 16 16\" width=\"13\" height=\"13\"><circle cx=\"8\" cy=\"8\" r=\"5.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\"/></svg>PHYSICAL SHIFT</span>",
+      "css": ".ds-verdict{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;font:700 .8rem ui-monospace,monospace;letter-spacing:.04em;border:2px solid #175cd3;color:#175cd3;background:#dde8ff}"
+    },
+    {
+      "name": "Source chip",
+      "kind": "chip",
+      "refersTo": "source-badge",
+      "description": "Provenance on every run.",
+      "html": "<span class=\"ds-src\">source: synthetic</span>",
+      "css": ".ds-src{display:inline-block;padding:2px 8px;font:.78rem ui-monospace,monospace;background:#fef0c7;color:#7a2e0e;border:1px solid #7a2e0e}"
+    },
+    {
+      "name": "Nav link",
+      "kind": "nav",
+      "description": "Bordered link, current page filled ink.",
+      "html": "<a class=\"ds-nav\" href=\"#\">Inspector</a>",
+      "css": ".ds-nav{display:inline-block;padding:10px 14px;min-height:44px;font-weight:600;text-decoration:none;color:#101828;border:2px solid #101828}.ds-nav:hover{color:#175cd3;border-color:#175cd3}.ds-nav:focus-visible{outline:3px solid #175cd3;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Incident Docket",
+    "overview": "Every flagged window is an exhibit with a number, a finding and the rule it cites. Calm, ruled, grey-ink; not a dashboard.",
+    "keyCharacteristics": [
+      "Ink bar, paper ground, hairline and double rules.",
+      "Square corners; borders, not shadows.",
+      "Verdict = shape + words + colour.",
+      "Provenance chip always visible."
+    ],
+    "rules": [
+      {
+        "name": "The Verdict Owns Red and Blue Rule",
+        "body": "Sensor red and physical blue appear only on verdicts and the windows they flag.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never-Colour-Alone Rule",
+        "body": "Every verdict also carries its drawn shape and its words.",
+        "section": "colors"
+      },
+      {
+        "name": "The Border-Not-Shadow Rule",
+        "body": "Containers are defined by a border; no resting shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do pair every verdict colour with its shape and words.",
+      "Do show source on every run.",
+      "Do keep pages single offline files.",
+      "Do read colours from theme.py."
+    ],
+    "donts": [
+      "Don't use red or blue for anything but verdicts.",
+      "Don't add metric-card grids, gradients, glass or resting shadows.",
+      "Don't round corners or add side-stripe borders.",
+      "Don't use emoji or Unicode glyphs as icons."
+    ]
+  }
+}
