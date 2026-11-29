@@ -1,7 +1,7 @@
 # Telltale — project rules
 
 Telemetry forensics: for each flagged window, decide **sensor fault vs physical regime shift**, explain why, and show the expected signal.
-Plan: `PLAN.md` (work one milestone at a time). Rationale: `DECISIONS.md`. Original brief: `docs/brief.md` (do not edit).
+Plan: `PLAN.md` (v2, work one milestone at a time). Rationale: `DECISIONS.md`. v1 archive: `docs/v1/`. Original brief: `docs/brief.md` (do not edit).
 
 ## Stack
 - Python 3.11+, `.venv`, `requirements.txt` (+ `requirements-dev.txt`) with `>=` lower-bound pins, not strict `==`; package metadata in `pyproject.toml` (src layout, dist name `telltale-telemetry`, import `telltale`).
@@ -30,7 +30,7 @@ streamlit run app/streamlit_app.py
 - `schema.py` dataclasses are the contract. Change them on purpose, bump `version`, and update the golden test.
 - Engine code is pure (no I/O, no printing). I/O lives in `io.py`, `cli.py`, `report/` and `scripts/`.
 - Physics rules, thresholds and sensor limits live in `config/*.yaml`, not in code.
-- The app never runs the model; it reads precomputed results.
+- The app never loads the GBT, SHAP or conformal artefacts. It reads precomputed results and, for uploads only, runs the rule engine in memory (no sklearn/shap, nothing stored). See DECISIONS.md v2.
 
 ## Honesty rules
 - Every run carries `source: synthetic | real`, and the UI always shows it.
@@ -48,4 +48,4 @@ streamlit run app/streamlit_app.py
 - Conventional commits. Commit only when asked.
 
 ## Done means
-`make lint && make test` green, the milestone's "done when" in PLAN.md met, README updated if user-facing behaviour changed.
+`make lint && make test` green, the milestone's "done when" in PLAN.md met, README updated if user-facing behaviour changed, and `/verify` run before committing or starting the next milestone.

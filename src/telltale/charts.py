@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 from telltale.schema import AnalysisResult, Incident
 
@@ -115,4 +116,31 @@ def shap_figure(inc: Incident, top: int = 5) -> go.Figure | None:
     )
     fig.update_xaxes(fixedrange=True)
     fig.update_yaxes(fixedrange=True)
+    return fig
+
+
+def window_figure(df: pd.DataFrame, t_start: float, t_end: float) -> go.Figure:
+    """Game question view: all channels in a window, flagged span shaded, no verdict."""
+    panels = [
+        ("speed (m/s)", [c for c in ("v_front", "v_rear", "v_gps") if c in df]),
+        ("brake (bar)", [c for c in ("p_brake",) if c in df]),
+        ("disc (°C)", [c for c in ("T_disc",) if c in df]),
+    ]
+    panels = [p for p in panels if p[1]]
+    fig = make_subplots(rows=len(panels), cols=1, shared_xaxes=True, vertical_spacing=0.06)
+    for row, (title, cols) in enumerate(panels, 1):
+        for c in cols:
+            fig.add_scatter(x=df.t, y=df[c], name=c, line={"width": 1.5}, row=row, col=1)
+        fig.update_yaxes(title_text=title, row=row, col=1, fixedrange=True)
+        fig.add_vrect(
+            x0=t_start, x1=t_end, fillcolor="#667085", opacity=0.14, line_width=0, row=row, col=1
+        )
+    fig.update_xaxes(title_text="time (s)", row=len(panels), col=1, fixedrange=True)
+    fig.update_layout(
+        **{
+            **_CARD,
+            "height": 120 + 150 * len(panels),
+            "margin": {"l": 56, "r": 8, "t": 24, "b": 36},
+        }
+    )
     return fig
