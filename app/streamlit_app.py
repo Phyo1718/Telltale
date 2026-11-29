@@ -11,7 +11,11 @@ import streamlit as st
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))  # charts/schema import only pandas + plotly
+sys.path.insert(0, str(HERE))
 
+import ui  # noqa: E402
+
+from telltale import theme  # noqa: E402
 from telltale.charts import incident_figure, shap_figure, speed_figure  # noqa: E402
 from telltale.schema import AnalysisResult  # noqa: E402
 
@@ -32,17 +36,11 @@ def main() -> None:
     if not names:
         st.error("No precomputed results in app/data. Run `make report`.")
         return
+    ui.chrome("Inspector")
     st.title("Telltale: sensor fault or physics?")
-    pick = st.selectbox("Scenario", names, format_func=lambda n: load(n)[1].meta.title)
+    pick = st.selectbox("Case", names, format_func=lambda n: load(n)[1].meta.title)
     df, result = load(pick)
-    st.caption(
-        f"source: **{result.meta.source}** · "
-        + (
-            "real signals, injected faults"
-            if result.meta.source == "real"
-            else "simulated bike, injected faults"
-        )
-    )
+    ui.source_line(result.meta.source)
 
     st.plotly_chart(speed_figure(df, result), width="stretch")
     if not result.incidents:
@@ -50,23 +48,16 @@ def main() -> None:
         return
 
     inc = st.radio(
-        "Flagged window",
+        "Exhibit",
         result.incidents,
         format_func=lambda i: (
-            f"#{i.id} {i.kind.replace('_', ' ')} · {i.t_start:.1f}–{i.t_end:.1f} s"
+            f"EX-{i.id} · {theme.verdict_label(i.family).lower()} · {i.kind.replace('_', ' ')} · "
+            f"{i.t_start:.1f}–{i.t_end:.1f} s"
         ),
         horizontal=True,
     )
     st.subheader("Why was this flagged?")
-    sensor = inc.family == "sensor"
-    (st.error if sensor else st.info)(
-        f"**{'SENSOR FAULT' if sensor else 'PHYSICAL SHIFT'}**: "
-        + (
-            f"the {inc.channel} sensor is lying ({inc.kind.replace('_', ' ')})"
-            if sensor
-            else f"the vehicle changed ({inc.kind.replace('_', ' ')})"
-        )
-    )
+    ui.verdict_panel(inc)
     st.write(f"**Rule violated:** {inc.rule_violated}")
     if inc.confidence is not None:
         st.caption(f"model score {inc.confidence:.2f} (not a calibrated probability)")

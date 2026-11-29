@@ -61,6 +61,7 @@ def build_site(
                 "source": meta.source,
                 "summary": _summary(result),
                 "family": fam,
+                "families": sorted({i.family for i in result.incidents}),
             }
         )
     if has_bench:
