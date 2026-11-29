@@ -5,7 +5,7 @@ from pathlib import Path
 
 import typer
 
-from telltale import engine, io
+from telltale import engine, io, residuals
 from telltale.report.render import render_report
 from telltale.report.site import build_site
 
@@ -32,8 +32,11 @@ def analyze(
 ) -> None:
     """Analyze a run, print a summary and write a single-file HTML report."""
     df, meta = io.load_run(run)
-    bundle = None if rules_only or not model.exists() else io.load_model(model)
-    result = engine.analyze(df, meta, io.load_config(config), bundle)
+    cfg = io.load_config(config)
+    # The GBT and its band are tied to the bike channel set; other layouts use the rules.
+    bike = set(residuals.channels(cfg)) == set(residuals.CHANNELS)
+    bundle = None if rules_only or not bike or not model.exists() else io.load_model(model)
+    result = engine.analyze(df, meta, cfg, bundle)
     method = "gbt" if bundle else "rules"
     typer.echo(f"{meta.title} [{meta.source}, {method}]: {len(result.incidents)} incident(s)")
     for i in result.incidents:
@@ -55,12 +58,13 @@ def site(
     samples: Path = Path("data/samples"),
     out: Path = Path("site"),
     config: Path = DEFAULT_CONFIG,
+    car_config: Path = ROOT / "config" / "car_comma.yaml",
     model: Path = DEFAULT_MODEL,
     bench: Path = Path("site/benchmark.md"),
     app_data: Path = Path("app/data"),
 ) -> None:
     """Build the Pages site and the precomputed result files the Streamlit app reads."""
-    for p in build_site(samples, out, config, model, bench, app_data):
+    for p in build_site(samples, out, config, car_config, model, bench, app_data):
         typer.echo(f"wrote {p} ({p.stat().st_size / 1e6:.2f} MB)")
 
 

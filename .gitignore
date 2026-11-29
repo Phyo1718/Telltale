@@ -9,3 +9,4 @@ site/
 .ruff_cache/
 *.egg-info/
 .playwright-cli/
+data/raw/

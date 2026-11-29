@@ -1,0 +1,49 @@
+# Car layout (comma2k19): wheel speeds, GPS speed, longitudinal IMU. No brake pressure or disc
+# temperature, so there is no regime tracker and no physical faults. Draft: sigma floors are
+# calibrated on clean real segments other than the showcase one (see DECISIONS.md, M7a).
+sample_rate_hz: 50
+channels: [v_front, v_rear, v_gps, a_imu]
+detect:
+  residual: v_front_minus_rear_mps
+  z_threshold: 6.0
+  min_duration_s: 0.3
+  merge_gap_s: 0.5
+residuals:
+  smooth_s: 0.5
+  rest_window_s: 1.0
+  rest_excess_mps2: 0.3
+  v_moving_mps: 0.5
+  var_window_s: 1.0
+  jump_window_s: 0.22
+  var_quantile: 0.6
+  var_skip: [v_gps]
+  var_eps: 1.0e-4
+  incident_gap_s: 1.5
+# sigma_floor = max(measured, bike value). Measured = 90th percentile, over the 21 clean comma2k19
+# demo segments that are NOT the showcase segment, of each segment's largest deviation, divided by 5
+# (so clean z stays under the threshold of 6 in ~90% of segments). Never more sensitive than the bike.
+detectors:
+  r_front_rear_mps: {sigma_floor: 0.03}
+  r_front_gps_mps: {sigma_floor: 0.155}
+  r_rear_gps_mps: {sigma_floor: 0.155}
+  r_imu_mps2: {sigma_floor: 0.25}
+  var_v_front: {sigma_floor: 1.08, merge_gap_s: 1.0}
+  var_v_rear: {sigma_floor: 1.01, merge_gap_s: 1.0}
+  var_a_imu: {sigma_floor: 0.36, merge_gap_s: 1.0}
+  jump_v_front: {sigma_floor: 0.065, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_v_rear: {sigma_floor: 0.11, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_v_gps: {sigma_floor: 0.5, min_duration_s: 0.0, merge_gap_s: 3.0}
+  jump_a_imu: {sigma_floor: 0.69, min_duration_s: 0.0, merge_gap_s: 3.0}
+classify:
+  min_flat_run_s: 0.5
+  max_spike_samples: 12
+sim:
+  gravity_mps2: 9.81
+  gps_rate_hz: 5            # u-blox fixes; the 50 Hz channel is a zero-order hold
+  slip: {front: 0.0, rear: 0.0}   # no braking-slip model for the car (not measured)
+faults:
+  channel_scale: {v_front: 1.0, v_rear: 1.0, v_gps: 1.0, a_imu: 0.5}
+  spike_magnitude_x: 8.0
+  spike_count: 5
+  drift_rate_x_per_s: 0.4
+  noise_burst_sigma_x: 1.0

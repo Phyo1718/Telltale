@@ -5,19 +5,20 @@
 <h1>{{ result.meta.title }}</h1>
 <p><span class="badge src">source: {{ result.meta.source }}</span>
   <span class="muted">{{ "Real signals, injected faults." if result.meta.source == "real" else "Simulated bike, injected faults." }}</span></p>
-<p class="muted">Each flag below says whether the <b>sensor is lying</b> (the instrument is broken, the bike is fine) or the <b>physics changed</b> (the instrument is right, the bike really behaves differently), and why.</p>
+{% if result.meta.source == "real" %}<p class="muted"><b>Real signals, injected faults, sensor faults only.</b> A car has no brake-pressure or disc-temperature channel, so physical shifts cannot be checked here. The rule classifier decides; there is no model score or expected band (the model is trained on the simulated bike).</p>{% endif %}
+<p class="muted">Each flag below says whether the <b>sensor is lying</b> (the instrument is broken, the vehicle is fine) or the <b>physics changed</b> (the instrument is right, the vehicle really behaves differently), and why.</p>
 <h2>{{ result.incidents|length }} incident{{ "" if result.incidents|length == 1 else "s" }}</h2>
 {% if not cards %}<p>Nothing flagged: every redundant channel agrees and the brakes behave as expected.</p>{% endif %}
 {% for c in cards %}{% set i = c.inc %}
 <section class="card {{ i.family }}">
   <span class="verdict">{{ "SENSOR FAULT" if i.family == "sensor" else "PHYSICAL SHIFT" }}</span>
   <span class="muted">#{{ i.id }} · {{ "%.1f"|format(i.t_start) }}–{{ "%.1f"|format(i.t_end) }} s{% if i.confidence is not none %} · model score {{ "%.2f"|format(i.confidence) }}{% endif %}</span>
-  <div class="headline">{% if i.family == "sensor" %}The {{ i.channel }} sensor is lying: {{ i.kind|replace("_", " ") }}{% else %}The bike changed: {{ i.kind|replace("_", " ") }}{% endif %}</div>
+  <div class="headline">{% if i.family == "sensor" %}The {{ i.channel }} sensor is lying: {{ i.kind|replace("_", " ") }}{% else %}The vehicle changed: {{ i.kind|replace("_", " ") }}{% endif %}</div>
   <p class="why"><b>Rule violated:</b> {{ i.rule_violated }}</p>
   {% if c.signal %}
-  <h3>{{ "What the sensor said vs what it should have read" if i.family == "sensor" else "Measured vs expected for this brake pressure" }}</h3>
+  <h3>{% if i.family != "sensor" %}Measured vs expected for this brake pressure{% elif i.expected %}What the sensor said vs what it should have read{% else %}What the sensor said vs the other sensors{% endif %}</h3>
   <div class="chart">{{ c.signal|safe }}</div>
-  <p class="muted">Dashed line: rebuilt from the other channels. Grey band: 90% conformal band.</p>
+  <p class="muted">{% if i.expected %}Dashed line: rebuilt from the other channels. Grey band: 90% conformal band.{% else %}Grey lines: the redundant sensors that still agree with each other.{% endif %}</p>
   {% endif %}
   {% if c.shap %}
   <h3>What drove this call</h3>

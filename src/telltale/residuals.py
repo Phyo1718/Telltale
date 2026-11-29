@@ -12,6 +12,11 @@ import pandas as pd
 CHANNELS = ["v_front", "v_rear", "v_gps", "a_imu", "p_brake", "T_disc"]
 
 
+def channels(cfg: dict) -> list[str]:
+    """Channels this sensor config provides (a car has no brake pressure or disc temperature)."""
+    return cfg.get("channels", CHANNELS)
+
+
 def front_minus_rear(df: pd.DataFrame) -> pd.Series:
     return df["v_front"] - df["v_rear"]
 
@@ -83,6 +88,7 @@ def reference(df: pd.DataFrame, cfg: dict) -> tuple[pd.Series, pd.Series]:
 def compute(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """All residual series for one run, indexed like `df`."""
     rc, sim = cfg["residuals"], cfg["sim"]
+    have = channels(cfg)
     fs = cfg["sample_rate_hz"]
     n = _odd(rc["smooth_s"] * fs)
     h = n // 2
@@ -103,23 +109,28 @@ def compute(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     v_w = (vf + vr) / 2
     out["r_imu_mps2"] = a_s - (v_w.shift(-h) - v_w.shift(h)) / (2 * h / fs)
 
-    # Brake pressure must read ~0 whenever the bike is not decelerating beyond coasting.
-    excess = (
-        (-a_s - coast_decel_mps2(v_ref, sim))
-        .rolling(_odd(rc["rest_window_s"] * fs), center=True, min_periods=1)
-        .max()
-    )
-    # A stopped bike can hold pressure at zero decel, so the check only applies while rolling.
-    rolling = v_ref > rc["v_moving_mps"]
-    out["r_pressure_rest_bar"] = df["p_brake"].where((excess < rc["rest_excess_mps2"]) & rolling)
-
-    f_brake = braking_force_n(a_s, v_ref, sim)
-    out["r_disc_model_c"] = df["T_disc"] - disc_temperature_model_c(df["t"], f_brake, v_ref, sim)
+    if "p_brake" in have:
+        # Brake pressure must read ~0 whenever the bike is not decelerating beyond coasting.
+        excess = (
+            (-a_s - coast_decel_mps2(v_ref, sim))
+            .rolling(_odd(rc["rest_window_s"] * fs), center=True, min_periods=1)
+            .max()
+        )
+        # A stopped bike can hold pressure at zero decel, so the check only applies while rolling.
+        rolling = v_ref > rc["v_moving_mps"]
+        out["r_pressure_rest_bar"] = df["p_brake"].where(
+            (excess < rc["rest_excess_mps2"]) & rolling
+        )
+    if "T_disc" in have:
+        f_brake = braking_force_n(a_s, v_ref, sim)
+        out["r_disc_model_c"] = df["T_disc"] - disc_temperature_model_c(
+            df["t"], f_brake, v_ref, sim
+        )
 
     # Per-channel noise level (|2nd difference| ignores slow signal changes) and spikes.
     nv = _odd(rc["var_window_s"] * fs)
     nj = _odd(rc["jump_window_s"] * fs)
-    for ch in CHANNELS:
+    for ch in have:
         d2 = df[ch].diff().diff().abs()
         # A quantile, not a std: brake edges hit a few samples of the window, noise hits all.
         if ch not in rc["var_skip"]:

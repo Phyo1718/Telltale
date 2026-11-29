@@ -106,6 +106,17 @@ def _apply_sensor(df: pd.DataFrame, req: dict, cfg: dict, rng: np.random.Generat
     raise ValueError(f"unknown sensor fault {k}")
 
 
+def inject_sensor_faults(
+    df: pd.DataFrame, plan: list[dict], cfg: dict, rng: np.random.Generator
+) -> tuple[pd.DataFrame, list[InjectedFault]]:
+    """Apply sensor-fault requests to an existing run (e.g. real signals) and label them."""
+    labels = []
+    for r in plan:
+        df, lab = _apply_sensor(df, r, cfg, rng)
+        labels.append(lab)
+    return df, sorted(labels, key=lambda f: f.t_start)
+
+
 def _physical(req: dict) -> InjectedFault:
     k, t0, t1, fc = req["kind"], req["t_start"], req["t_end"], req["fc"]
     if k == "brake_fade":
