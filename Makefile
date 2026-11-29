@@ -1,6 +1,6 @@
 PY ?= .venv/bin/python
 
-.PHONY: lint test data train bench report
+.PHONY: lint test data train bench report readme
 lint:
 	$(PY) -m ruff check . && $(PY) -m ruff format --check .
 test:
@@ -13,3 +13,5 @@ bench:
 	$(PY) -m telltale.benchmark
 report:
 	$(PY) -m telltale.cli site
+readme:
+	$(PY) scripts/update_readme.py
