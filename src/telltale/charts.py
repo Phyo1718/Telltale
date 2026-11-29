@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -162,4 +163,212 @@ def window_figure(df: pd.DataFrame, t_start: float, t_end: float) -> go.Figure:
             "margin": {"l": 56, "r": 8, "t": 24, "b": 36},
         }
     )
+    return fig
+
+
+_PREFIX = {"r_": "", "var_": "noise ", "jump_": "spike "}
+_NICE = {
+    "front_rear_mps": "front vs rear",
+    "front_gps_mps": "front vs gps",
+    "rear_gps_mps": "rear vs gps",
+    "imu_mps2": "imu vs speed",
+    "pressure_rest_bar": "pressure at rest",
+    "disc_model_c": "disc model",
+}
+
+
+def residual_label(name: str) -> str:
+    """Plain-language row label for a residual (`var_v_front` -> `noise v_front`)."""
+    for pre, word in _PREFIX.items():
+        if name.startswith(pre):
+            rest = name[len(pre) :]
+            return word + _NICE.get(rest, rest)
+    return name
+
+
+def _run_end(result: AnalysisResult) -> float:
+    tr = result.residual_trace
+    return (
+        float(tr["t"][-1]) if tr.get("t") else max((i.t_end for i in result.incidents), default=1)
+    )
+
+
+def verdict_strip_figure(result: AnalysisResult) -> go.Figure:
+    """One thin timeline: every incident at its true duration. Sensor solid, physical hatched."""
+    fig = go.Figure()
+    for inc in result.incidents:
+        sensor = inc.family == "sensor"
+        fig.add_bar(
+            x=[max(inc.t_end - inc.t_start, 0.3)],
+            base=[inc.t_start],
+            y=[""],
+            orientation="h",
+            marker={
+                "color": theme.SENSOR if sensor else theme.PHYSICAL,
+                "pattern": {"shape": "" if sensor else "/", "fgcolor": "#ffffff", "size": 6},
+                "line": {"color": theme.SENSOR if sensor else theme.PHYSICAL, "width": 2},
+            },
+            name=f"EX-{inc.id} {'sensor' if sensor else 'physical'}: {inc.kind.replace('_', ' ')}",
+            hovertemplate=(
+                f"EX-{inc.id} {inc.kind}<br>{inc.t_start:.1f}–{inc.t_end:.1f} s<extra></extra>"
+            ),
+            text=f"EX-{inc.id}",
+            textposition="inside",
+            insidetextanchor="middle",
+        )
+    fig.update_layout(
+        **{**_CARD, "height": 110, "margin": {"l": 50, "r": 10, "t": 8, "b": 36}},
+        barmode="overlay",
+        showlegend=False,
+        xaxis_title="time (s)  ·  solid = sensor fault, hatched = physical shift",
+    )
+    fig.update_xaxes(range=[0, _run_end(result)], fixedrange=True)
+    fig.update_yaxes(visible=False, fixedrange=True)
+    return fig
+
+
+def fingerprint_figure(result: AnalysisResult, inc: Incident) -> go.Figure | None:
+    """Which cross-checks fired, per time bin, around one incident. Dark = |z| above threshold."""
+    tr = result.residual_trace
+    if not tr.get("t"):
+        return None
+    pad = max(3.0, 0.5 * (inc.t_end - inc.t_start))
+    t = np.asarray(tr["t"])
+    sel = (t >= inc.t_start - pad) & (t <= inc.t_end + pad)
+    if not sel.any():
+        return None
+    names = list(tr["z"])
+    ratio = {
+        n: np.array([np.nan if v is None else v for v in tr["z"][n]])[sel] / tr["threshold"][n]
+        for n in names
+    }
+    fired = {
+        n: bool(np.nanmax(ratio[n][(t[sel] >= inc.t_start) & (t[sel] <= inc.t_end)]) > 1)
+        if ((t[sel] >= inc.t_start) & (t[sel] <= inc.t_end)).any()
+        else False
+        for n in names
+    }
+    order = sorted(names, key=lambda n: (not fired[n], n))
+    fig = go.Figure(
+        go.Heatmap(
+            x=t[sel],
+            y=[residual_label(n) for n in order],
+            z=[np.minimum(ratio[n], 3.0) for n in order],
+            zmin=0,
+            zmax=3,
+            colorscale=[[0, "#f2f4f7"], [0.333, "#d0d5dd"], [0.334, theme.INK], [1, theme.INK]],
+            showscale=False,
+            xgap=1,
+            ygap=2,
+            hovertemplate="%{y}<br>%{x:.1f} s<br>|z| / threshold = %{z:.1f}<extra></extra>",
+        )
+    )
+    color = theme.SENSOR if inc.family == "sensor" else theme.PHYSICAL
+    fig.add_vrect(
+        x0=inc.t_start, x1=inc.t_end, line={"color": color, "width": 2}, fillcolor="rgba(0,0,0,0)"
+    )
+    fig.update_layout(
+        **{**_CARD, "height": 70 + 20 * len(order), "margin": {"l": 130, "r": 8, "t": 8, "b": 40}},
+        xaxis_title="time (s)  ·  dark = this cross-check fired",
+    )
+    fig.update_xaxes(fixedrange=True)
+    fig.update_yaxes(autorange="reversed", fixedrange=True)
+    return fig
+
+
+def replay_series(result: AnalysisResult, inc: Incident) -> dict | None:
+    """The series to replay for an incident: its strongest cross-check, or the brake-gain events."""
+    tr = result.residual_trace
+    dets = {k: v for k, v in inc.evidence.get("detectors", {}).items() if k in tr.get("z", {})}
+    if dets:
+        name = max(dets, key=lambda k: abs(dets[k]))
+        z = [np.nan if v is None else v for v in tr["z"][name]]
+        return {
+            "kind": "residual",
+            "label": residual_label(name),
+            "t": tr["t"],
+            "y": z,
+            "threshold": tr["threshold"][name],
+        }
+    ev = [e for e in result.regime_trace if e["t_end"] >= inc.t_start - 30]
+    if inc.evidence.get("detectors", {}).get("regime_gain") is not None and ev:
+        return {
+            "kind": "regime",
+            "label": "brake gain per brake event (1.0 = spec)",
+            "t": [round((e["t_start"] + e["t_end"]) / 2, 2) for e in result.regime_trace],
+            "y": [e["gain_ratio"] for e in result.regime_trace],
+            "shift": [bool(e["shift"]) for e in result.regime_trace],
+            "threshold": None,
+        }
+    return None
+
+
+def first_crossing(series: dict, t0: float, t1: float) -> float | None:
+    """First time in [t0, t1] the replayed residual is above its threshold (or a gain event is
+    flagged as a shift)."""
+    for i, t in enumerate(series["t"]):
+        if t < t0 or t > t1:
+            continue
+        if series["kind"] == "residual" and series["y"][i] > series["threshold"]:
+            return float(t)
+        if series["kind"] == "regime" and series["shift"][i]:
+            return float(t)
+    return None
+
+
+def replay_figure(series: dict, inc: Incident, t_now: float, pad: float = 4.0) -> go.Figure:
+    """Reveal the series up to `t_now`: the visitor watches it cross the line."""
+    color = theme.SENSOR if inc.family == "sensor" else theme.PHYSICAL
+    lo, hi = inc.t_start - pad, inc.t_end + pad
+    t = np.asarray(series["t"], dtype=float)
+    y = np.asarray(series["y"], dtype=float)
+    seen = (t >= lo) & (t <= min(t_now, hi))
+    fig = go.Figure()
+    if series["kind"] == "residual":
+        fig.add_scatter(
+            x=t[seen],
+            y=np.maximum(y[seen], 0.3),
+            mode="lines",
+            name=series["label"],
+            line={"color": theme.INK, "width": 2},
+        )
+        fig.add_hline(
+            y=series["threshold"],
+            line={"color": color, "dash": "dash", "width": 2},
+            annotation_text="threshold",
+            annotation_position="top left",
+        )
+        ytitle = f"|z| (log scale): {series['label']}"
+    else:
+        shift = np.asarray(series["shift"])
+        fig.add_scatter(
+            x=t[seen],
+            y=y[seen],
+            mode="lines+markers",
+            name=series["label"],
+            line={"color": theme.INK, "width": 2},
+            marker={
+                "size": 10,
+                "symbol": ["circle-open" if s else "circle" for s in shift[seen]],
+                "line": {"width": 2, "color": color},
+            },
+        )
+        ytitle = series["label"]
+    cross = first_crossing(series, lo, hi)
+    if cross is not None and cross <= t_now:
+        fig.add_vline(
+            x=cross,
+            line={"color": color, "width": 2},
+            annotation_text="crossed",
+            annotation_position="top",
+        )
+    fig.update_layout(**{**_CARD, "height": 280}, xaxis_title="time (s)", yaxis_title=ytitle)
+    fig.update_xaxes(range=[lo, hi], fixedrange=True)
+    ymax = float(np.nanmax(y[(t >= lo) & (t <= hi)])) if ((t >= lo) & (t <= hi)).any() else 1.0
+    if series["kind"] == "residual":
+        # Log scale: a dropout reaches |z| of hundreds, which would flatten the threshold line.
+        top = max(ymax, series["threshold"]) * 1.5
+        fig.update_yaxes(type="log", range=[np.log10(0.3), np.log10(top)], fixedrange=True)
+    else:
+        fig.update_yaxes(range=[0, ymax * 1.1], fixedrange=True)
     return fig

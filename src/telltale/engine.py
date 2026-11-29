@@ -96,4 +96,5 @@ def analyze(
         incidents=incidents,
         residual_summary={"n_samples": len(df), "n_events": c.n_events, "max_abs_z": peak},
         regime_trace=c.trace,
+        residual_trace=detect.pooled_trace(df["t"], c.zf, config),
     )
