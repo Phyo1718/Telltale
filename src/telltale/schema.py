@@ -12,7 +12,7 @@ SCHEMA_VERSION = 4  # v4: residual_trace; v3: Incident.shap, .expected; v2: evid
 class RunMeta:
     id: str
     title: str
-    source: Literal["synthetic", "real"]
+    source: Literal["synthetic", "real", "uploaded"]
     seed: int | None = None
 
 
