@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
 
 from telltale import detect, regime, residuals, uncertainty
 from telltale.classify import features, rules
-from telltale.classify.model import Bundle
 from telltale.schema import AnalysisResult, Incident, RunMeta
+
+if TYPE_CHECKING:  # sklearn only for type hints: the app and uploads run rules without it
+    from telltale.classify.model import Bundle
 
 
 class Candidates(NamedTuple):

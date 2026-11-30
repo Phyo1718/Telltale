@@ -15,6 +15,7 @@ A flat line or a sudden drop in one channel can mean two opposite things: the **
 ## What you get
 - **Dossier** (static HTML, GitHub Pages): one card per incident with a verdict badge, the rule violated in plain English, measured vs expected signal with a 90% band, and the top SHAP features. Each dossier is a single offline file (plotly.js inlined, no external requests, a test enforces it).
 - **Replay Inspector** (Streamlit): pick a scenario, zoom the timeline, ask "why was this flagged?". It reads precomputed results only, so it never loads the model, shap or sklearn.
+- **Your data** (Streamlit page): upload a CSV or Parquet run (≤5 MB, bike or car layout) and get the rule engine's verdict. It runs in memory with rules only (no GBT, no expected band) and labels the run `source: uploaded`. **Nothing is stored or logged**; please do not upload personal drives, since GPS speed can reveal where you were.
 - **CLI:** `telltale analyze run.parquet` prints a summary and writes the report.
 
 ## How it works

@@ -33,3 +33,10 @@ Status: **proposed** (awaiting approval). ⚠ = hard to change later. v1 decisio
 - **"What misled it" only says what the stored data shows.** For a miss with no incident it names the closest cross-check and how far it got (|z| / threshold from the residual trace); for wrong kinds and false alarms it quotes the cited rule and the top SHAP drivers. The one general explanation, that physical faults only show while braking, is a documented limit and is labelled as such.
 - **The page is built from benchmark.json, so it cannot drift from the benchmark.** `make bench` attaches the data windows; if they are absent the page is skipped.
 - **Shipped method only on the page (GBT, else rules).** Both methods' errors are in benchmark.json.
+
+## M6 decisions (2026-11-30)
+- **Session state, not `st.cache`, holds the uploaded run.** The cache is shared across visitors and outlives the session; session state dies with the tab, which is what "nothing stored" means.
+- **Validate before analysing, one readable line per failure.** Rate, size and column checks live in `upload.py` (pure, testable); the page only shows the message.
+- **`source: uploaded` widens a type, not the schema.** No stored field changed, so `SCHEMA_VERSION` stays 4.
+- **Sample button reuses the upload path** (run04 bytes through `analyze_upload`), so a visitor without data tests the real flow.
+
