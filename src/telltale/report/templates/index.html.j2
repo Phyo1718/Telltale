@@ -15,4 +15,5 @@
 {% endfor %}
 </div>
 {% if has_bench %}<h2>Benchmark</h2><p><a href="benchmark.html">Held-out test-run results</a>, generated in CI.</p>{% endif %}
+{% if errors_page %}<h2>What it got wrong</h2><p><a href="{{ errors_page }}">Every miss from the benchmark</a>, each with its signal and what misled the engine.</p>{% endif %}
 {% endblock %}

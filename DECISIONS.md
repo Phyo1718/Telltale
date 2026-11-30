@@ -27,3 +27,9 @@ Status: **proposed** (awaiting approval). ⚠ = hard to change later. v1 decisio
 - **Physical incidents replay brake-gain events, not a residual.** No cross-check residual fires for a fade (the regime tracker does), so a fake residual replay would mislead. The slider is honest about this in its label.
 - **Replay is Streamlit-first.** The dossier is static (strip + fingerprint); an inline-JS slider is the Pages port in the backlog.
 - **Log axis for the replay.** A dropout reaches |z| of hundreds, so a linear axis flattened the threshold into the floor.
+
+## M5 decisions (2026-11-29)
+- **Misses are defined by the existing IoU 0.5 protocol, not a new one.** Missed = a fault with no match; misclassified = a matched pair with the wrong family or kind; false alarm = an incident overlapping no fault. A missed fault that the engine did overlap is kept and labelled "found, window overlaps too little", because hiding the 17 of those would flatter the engine and the split is what the benchmark itself reports (IoU vs any-overlap).
+- **"What misled it" only says what the stored data shows.** For a miss with no incident it names the closest cross-check and how far it got (|z| / threshold from the residual trace); for wrong kinds and false alarms it quotes the cited rule and the top SHAP drivers. The one general explanation, that physical faults only show while braking, is a documented limit and is labelled as such.
+- **The page is built from benchmark.json, so it cannot drift from the benchmark.** `make bench` attaches the data windows; if they are absent the page is skipped.
+- **Shipped method only on the page (GBT, else rules).** Both methods' errors are in benchmark.json.

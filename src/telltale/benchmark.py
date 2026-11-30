@@ -17,6 +17,7 @@ import typer
 from telltale import engine, uncertainty
 from telltale.io import load_config, load_model, load_run
 from telltale.schema import AnalysisResult, InjectedFault
+from telltale.windows import window
 
 IOU_MIN = 0.5
 SENSOR_FAMILY, PHYSICAL_FAMILY = "sensor", "physical"
@@ -62,6 +63,81 @@ def match(result: AnalysisResult, faults: list[InjectedFault]) -> list[tuple[int
     return out
 
 
+def _overlaps(i, f: InjectedFault) -> bool:
+    return min(i.t_end, f.t_end) > max(i.t_start, f.t_start)
+
+
+def _closest_call(result: AnalysisResult, f: InjectedFault) -> dict | None:
+    """The cross-check that came nearest to firing inside a fault's window (|z| / threshold)."""
+    tr = result.residual_trace
+    if not tr.get("t"):
+        return None
+    t = np.asarray(tr["t"])
+    sel = (t >= f.t_start) & (t <= f.t_end)
+    if not sel.any():
+        return None
+    best = max(
+        (
+            (float(np.nanmax(np.array([np.nan if v is None else v for v in zs])[sel])), n)
+            for n, zs in tr["z"].items()
+        ),
+        key=lambda x: x[0] / tr["threshold"][x[1]],
+    )
+    return {"residual": best[1], "ratio": round(best[0] / tr["threshold"][best[1]], 2)}
+
+
+def collect_errors(result: AnalysisResult, faults: list[InjectedFault]) -> list[dict]:
+    """Every miss under the IoU protocol: faults not matched, matched with the wrong family or
+    kind, and incidents that overlap no fault at all. No data windows: main() attaches those."""
+    pairs = match(result, faults)
+    matched_f = {b for _, b in pairs}
+    matched_i = {a for a, _ in pairs}
+    meta = {"run_id": result.meta.id, "seed": result.meta.seed}
+    incs = [{**d, "expected": None} for d in result.to_dict()["incidents"]]  # arrays are bulky
+    out = []
+    for b, f in enumerate(faults):
+        if b in matched_f:
+            continue
+        near = [i for i in result.incidents if _overlaps(i, f)]
+        i = max(near, key=lambda i: min(i.t_end, f.t_end) - max(i.t_start, f.t_start), default=None)
+        out.append(
+            {
+                **meta,
+                "type": "missed",
+                "fault": f.__dict__,
+                "incident": incs[result.incidents.index(i)] if i else None,
+                "iou": round(iou(i.t_start, i.t_end, f.t_start, f.t_end), 2) if i else None,
+                "closest_call": None if i else _closest_call(result, f),
+            }
+        )
+    for a, b in pairs:
+        i, f = result.incidents[a], faults[b]
+        if i.family != f.family or pred_label(i.kind, i.channel) != truth_label(f):
+            out.append(
+                {
+                    **meta,
+                    "type": "misclassified",
+                    "fault": f.__dict__,
+                    "incident": incs[a],
+                    "iou": round(iou(i.t_start, i.t_end, f.t_start, f.t_end), 2),
+                    "closest_call": None,
+                }
+            )
+    for a, i in enumerate(result.incidents):
+        if a not in matched_i and not any(_overlaps(i, f) for f in faults):
+            out.append(
+                {
+                    **meta,
+                    "type": "false_alarm",
+                    "fault": None,
+                    "incident": incs[a],
+                    "iou": None,
+                    "closest_call": None,
+                }
+            )
+    return out
+
+
 def macro_f1(truth: list[str], pred: list[str]) -> tuple[float, dict[str, float]]:
     labels = sorted(set(truth))
     f1 = {}
@@ -85,7 +161,9 @@ def evaluate(runs: list[tuple[AnalysisResult, list[InjectedFault]]]) -> dict:
     ov_truth: list[str] = []
     ov_pred: list[str] = []
     ov_fam = ov_ch = ov_ch_n = 0
+    errors: list[dict] = []
     for result, faults in runs:
+        errors += collect_errors(result, faults)
         pairs = match(result, faults)
         tp += len(pairs)
         fp += len(result.incidents) - len(pairs)
@@ -136,6 +214,8 @@ def evaluate(runs: list[tuple[AnalysisResult, list[InjectedFault]]]) -> dict:
         "n_runs": len(runs),
         "n_clean_runs": len(fp_clean),
         "n_faults": tp + fn,
+        "errors": errors,
+        "errors_by_type": dict(Counter(e["type"] for e in errors)),
         "detection": {
             "iou_min": IOU_MIN,
             "precision": tp / (tp + fp) if tp + fp else 0.0,
@@ -305,6 +385,15 @@ def main(
         name: evaluate([(engine.analyze(df, m, cfg, mdl), f) for df, m, f in loaded])
         for name, mdl in methods.items()
     }
+    frames = {m.id: df for df, m, _ in loaded}
+    for rep in reps.values():  # a small data slice per error, for the "what it got wrong" page
+        for e in rep["errors"]:
+            spans = [x for x in (e["incident"], e["fault"]) if x]
+            e["window"] = window(
+                frames[e["run_id"]],
+                min(x["t_start"] for x in spans),
+                max(x["t_end"] for x in spans),
+            )
     cov = None
     if bundle and bundle.conformal:
         cov = uncertainty.coverage([(df, f) for df, _, f in loaded], bundle.conformal, cfg)

@@ -10,6 +10,7 @@ from plotly.offline import get_plotlyjs
 
 from telltale import theme
 from telltale.charts import (
+    error_figure,
     fingerprint_figure,
     incident_figure,
     shap_figure,
@@ -22,13 +23,21 @@ _env = Environment(
     loader=PackageLoader("telltale.report", "templates"), autoescape=select_autoescape()
 )
 _env.globals.update(theme_css=theme.css(), verdict_html=theme.verdict_html)
+ERRORS_PAGE = "what-it-got-wrong.html"
+_TYPE = {
+    "missed": "Missed",
+    "misclassified": "Wrong kind",
+    "false_alarm": "False alarm",
+}
 _CFG = {"displayModeBar": False, "responsive": True}
 
 
-def page_links(runs: list[dict], has_bench: bool = False) -> list[dict]:
+def page_links(runs: list[dict], has_bench: bool = False, has_errors: bool = False) -> list[dict]:
     pages = [{"href": f"{r['name']}.html", "label": r["label"]} for r in runs]
     if has_bench:
         pages.append({"href": "benchmark.html", "label": "Benchmark"})
+    if has_errors:
+        pages.append({"href": ERRORS_PAGE, "label": "What it got wrong"})
     return pages
 
 
@@ -104,3 +113,74 @@ def md_to_html(md: str) -> str:
 
 def simple_page(name: str, **ctx) -> str:
     return _env.get_template(name).render(**ctx)
+
+
+def _say(inc: dict | None) -> str:
+    return f"{inc['family']} / {inc['kind'].replace('_', ' ')} on {inc['channel']}" if inc else ""
+
+
+def error_cards(errors: list[dict]) -> list[dict]:
+    """Plain-language fields for each benchmark error: what was true, what the engine said, and
+    what misled it. Everything comes from the stored error record, nothing is invented."""
+    from telltale.charts import residual_label
+
+    cards = []
+    for n, e in enumerate(errors, 1):
+        f, inc = e["fault"], e["incident"]
+        truth = (
+            f"{f['kind'].replace('_', ' ')} on {f['channel']} ({f['family']}), "
+            f"{f['t_start']:.1f}-{f['t_end']:.1f} s"
+            if f
+            else "No fault was injected here."
+        )
+        if e["type"] == "missed" and inc is None:
+            said = "Nothing flagged in this window."
+            parts = []
+            if e["closest_call"]:
+                c = e["closest_call"]
+                parts.append(
+                    f"Closest cross-check: {residual_label(c['residual'])} reached "
+                    f"{c['ratio']:.2f} of its threshold."
+                )
+            if f["family"] == "physical":
+                parts.append("Physical faults only show while braking (a known limit).")
+            misled = " ".join(parts) or "No cross-check came close."
+        elif e["type"] == "missed":
+            said = f"{_say(inc)}, but the window overlaps the fault too little (IoU {e['iou']})."
+            misled = f"Found something here, scored as a miss at IoU 0.5. {inc['rule_violated']}"
+        else:
+            said = _say(inc)
+            top = sorted(inc["shap"].items(), key=lambda kv: abs(kv[1]), reverse=True)[:2]
+            shap = (
+                " Biggest SHAP drivers: " + ", ".join(f"{k} {v:+.2f}" for k, v in top)
+                if top
+                else ""
+            )
+            misled = inc["rule_violated"] + shap
+        df = pd.DataFrame(e["window"])
+        cards.append(
+            {
+                "n": n,
+                "type": e["type"],
+                "label": _TYPE[e["type"]],
+                "run_id": e["run_id"],
+                "truth": truth,
+                "said": said,
+                "family": inc["family"] if inc else None,
+                "misled": misled,
+                "chart": error_figure(df, e).to_html(
+                    full_html=False, include_plotlyjs=False, config=_CFG
+                ),
+            }
+        )
+    return cards
+
+
+def errors_html(errors: list[dict], by_type: dict, pages: list[dict] | None = None) -> str:
+    return _env.get_template("errors.html.j2").render(
+        cards=error_cards(errors),
+        by_type=by_type,
+        labels=_TYPE,
+        pages=pages or [],
+        plotlyjs=get_plotlyjs(),
+    )
